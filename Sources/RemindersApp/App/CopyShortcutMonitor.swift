@@ -11,6 +11,7 @@ public final class CopyShortcutMonitor {
     public var targetReminderId: String?
     public var inputHasTextSelection: Bool = false
     public var isInlineEditorTextFocused: Bool = false
+    public var isPopoverKeyWindow: (() -> Bool)?
     public var onCopyReminderId: ((String) -> Void)?
 
     public init() {}
@@ -25,6 +26,12 @@ public final class CopyShortcutMonitor {
         self.isInlineEditorTextFocused = isInlineEditorTextFocused
     }
 
+    public func clearContext() {
+        targetReminderId = nil
+        inputHasTextSelection = false
+        isInlineEditorTextFocused = false
+    }
+
     public func start() {
         stop()
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -35,7 +42,7 @@ public final class CopyShortcutMonitor {
             }
 
             let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let self else { return false }
+                guard let self, self.isPopoverKeyWindow?() == true else { return false }
                 let hasSelection = self.inputHasTextSelection || Self.firstResponderHasTextSelection()
                 guard let reminderId = CopyShortcutPolicy.targetReminderIdToCopy(
                     selectedReminderId: self.targetReminderId,
