@@ -13,7 +13,7 @@ struct RemindersStoreTests {
         return (prefs, defaults, suiteName)
     }
 
-    @Test("Single fetch on reload and ZERO refetches on sort/grouping/filter changes")
+    @Test("Single fetch on reload and ZERO refetches on display mode, grouping, or filter changes")
     @MainActor
     func singleFetchAndInMemoryRecompute() async {
         let (prefs, defaults, suiteName) = makeIsolatedPreferences()
@@ -38,9 +38,9 @@ struct RemindersStoreTests {
         #expect(store.list(for: "l1")?.title == "Personal")
         #expect(store.defaultListId == "l1")
 
-        // Changing sorting, grouping, and filters must NOT trigger any EventKit refetch
-        prefs.reminderSortingOrder = .oldestFirst
-        prefs.sortRemindersByFlagAndPriority = false
+        // Changing display mode, grouping, and filters must NOT trigger any EventKit refetch
+        prefs.menuBarDisplayMode = .nextReminder
+        prefs.menuBarDisplayMode = .iconOnly
         store.setGroupingMode(.list)
         store.toggleListFilter(listId: "l2")
         store.toggleTagFilter(ReminderTag("home"))
@@ -59,7 +59,6 @@ struct RemindersStoreTests {
         prefs.calendarIdentifiersFilter = ["saved-list-a", "saved-list-b"]
         prefs.tagsFilter = ["important"]
 
-        // Unauthorized repository
         let unauthRepo = FakeRemindersRepository(authorizationStatus: .notDetermined)
         let store1 = RemindersStore(repository: unauthRepo, preferences: prefs)
         await store1.reload()
@@ -67,7 +66,6 @@ struct RemindersStoreTests {
         #expect(prefs.tagsFilter == ["important"])
         store1.stop()
 
-        // Authorized repository temporarily returning empty lists
         let emptyRepo = FakeRemindersRepository(authorizationStatus: .authorized, lists: [], reminders: [])
         let store2 = RemindersStore(repository: emptyRepo, preferences: prefs)
         await store2.reload()
@@ -121,12 +119,10 @@ struct RemindersStoreTests {
         await store.reload()
         #expect(store.formattedCopyText(for: "p-1") == "Parent")
 
-        // Delete subtask recursively
         await store.deleteReminder(id: "sub-1")
         #expect(await repo.deletedIds == ["sub-1"])
         #expect(store.allReminders.first?.subtasks.isEmpty == true)
 
-        // Mutation error surfaces cleanly in lastError instead of being swallowed
         await repo.setFailNextMutation(AppError.saveFailed("Disk full"))
         await store.createReminder(ReminderDraft(title: "Failing", calendarId: "l1"))
         #expect(store.lastError == .saveFailed("Disk full"))
@@ -134,12 +130,101 @@ struct RemindersStoreTests {
         store.dismissError()
         #expect(store.lastError == nil)
 
-        // Toggle completion succeeds
         await store.toggleComplete(reminderId: "p-1", includeSubtasks: true)
         let calls = await repo.completedCalls
         #expect(calls.count == 1)
         #expect(calls[0].id == "p-1")
         #expect(calls[0].isCompleted == true)
         #expect(calls[0].includeSubtasks == true)
+    }
+
+    @Test("Lossless completion Undo restores exact prior completion state for parent and mixed subtasks")
+    @MainActor
+    func losslessCompletionUndo() async {
+        let (prefs, defaults, suiteName) = makeIsolatedPreferences()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let list = ListDescriptor(id: "l1", title: "Personal", isDefault: true)
+        let alreadyDoneSub = ReminderSnapshot(
+            id: "sub-done",
+            calendarId: "l1",
+            title: "Already done",
+            isCompleted: true,
+            parentId: "p-1"
+        )
+        let openSub = ReminderSnapshot(
+            id: "sub-open",
+            calendarId: "l1",
+            title: "Still open",
+            isCompleted: false,
+            parentId: "p-1"
+        )
+        let parent = ReminderSnapshot(
+            id: "p-1",
+            calendarId: "l1",
+            title: "Weekly groceries",
+            isCompleted: false,
+            subtasks: [alreadyDoneSub, openSub]
+        )
+
+        let repo = FakeRemindersRepository(lists: [list], reminders: [parent])
+        let store = RemindersStore(
+            repository: repo,
+            preferences: prefs,
+            undoDismissNanoseconds: 5_000_000_000
+        )
+        defer { store.stop() }
+
+        await store.reload()
+
+        // Complete parent with subtasks
+        await store.toggleComplete(reminderId: "p-1", includeSubtasks: true)
+
+        let undo = store.pendingCompletionUndo
+        #expect(undo != nil)
+        #expect(undo?.reminderId == "p-1")
+        #expect(undo?.title == "Weekly groceries")
+        #expect(undo?.didComplete == true)
+        #expect(undo?.previousStates == [
+            ReminderCompletionState(reminderId: "p-1", wasCompleted: false),
+            ReminderCompletionState(reminderId: "sub-done", wasCompleted: true),
+            ReminderCompletionState(reminderId: "sub-open", wasCompleted: false),
+        ])
+        #expect(store.allReminders.first?.isCompleted == true)
+        #expect(store.allReminders.first?.subtasks.allSatisfy(\.isCompleted) == true)
+
+        // Undo MUST restore parent -> false, sub-done -> true (preserved!), sub-open -> false!
+        await store.undoLastCompletion()
+
+        #expect(store.pendingCompletionUndo == nil)
+        let restoredParent = store.allReminders.first
+        #expect(restoredParent?.isCompleted == false)
+        #expect(restoredParent?.subtasks.first(where: { $0.id == "sub-done" })?.isCompleted == true)
+        #expect(restoredParent?.subtasks.first(where: { $0.id == "sub-open" })?.isCompleted == false)
+    }
+
+    @Test("Completion Undo auto-dismisses after timeout")
+    @MainActor
+    func completionUndoAutoDismisses() async {
+        let (prefs, defaults, suiteName) = makeIsolatedPreferences()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let list = ListDescriptor(id: "l1", title: "Personal", isDefault: true)
+        let r1 = ReminderSnapshot(id: "r1", calendarId: "l1", title: "Call mom")
+
+        let repo = FakeRemindersRepository(lists: [list], reminders: [r1])
+        let store = RemindersStore(
+            repository: repo,
+            preferences: prefs,
+            undoDismissNanoseconds: 40_000_000
+        )
+        defer { store.stop() }
+
+        await store.reload()
+        await store.toggleComplete(reminderId: "r1", includeSubtasks: false)
+        #expect(store.pendingCompletionUndo != nil)
+
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        #expect(store.pendingCompletionUndo == nil)
     }
 }

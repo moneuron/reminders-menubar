@@ -1,53 +1,36 @@
 import Foundation
 
 public struct ReminderSectionBuilder: Sendable {
-    public struct Options: Equatable, Sendable {
-        public var filter: ReminderFilter
-        public var sortingOrder: RmbSortingOrder
-        public var showRemindersWithDueDateOnTop: Bool
-        public var sortRemindersByFlagAndPriority: Bool
-
-        public init(
-            filter: ReminderFilter = ReminderFilter(),
-            sortingOrder: RmbSortingOrder = .newestFirst,
-            showRemindersWithDueDateOnTop: Bool = true,
-            sortRemindersByFlagAndPriority: Bool = true
-        ) {
-            self.filter = filter
-            self.sortingOrder = sortingOrder
-            self.showRemindersWithDueDateOnTop = showRemindersWithDueDateOnTop
-            self.sortRemindersByFlagAndPriority = sortRemindersByFlagAndPriority
-        }
+    /// Hide the group heading when there is only one non-empty section.
+    public static func shouldShowHeaders(for sections: [ReminderSection]) -> Bool {
+        sections.filter { !$0.reminders.isEmpty }.count > 1
     }
 
     public static func buildSections(
         reminders: [ReminderSnapshot],
         lists: [ListDescriptor],
-        options: Options,
+        filter: ReminderFilter = ReminderFilter(),
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> [ReminderSection] {
-        let filtered = filterReminders(reminders, filter: options.filter)
+        let filtered = filterReminders(reminders, filter: filter)
         let incomplete = filtered.filter { !$0.isCompleted }
-        let completed = options.filter.showCompleted
+        let completed = filter.showCompleted
             ? sortCompleted(filtered.filter(\.isCompleted))
             : []
 
         var sections: [ReminderSection] = []
 
-        switch options.filter.groupingMode {
+        switch filter.groupingMode {
         case .schedule:
             let todayItems = sortScheduleDated(
-                incomplete.filter { $0.isDueTodayOrOverdue(now: now, calendar: calendar) },
-                options: options
+                incomplete.filter { $0.isDueTodayOrOverdue(now: now, calendar: calendar) }
             )
             let upcomingItems = sortScheduleDated(
-                incomplete.filter { $0.isUpcoming(now: now, calendar: calendar) },
-                options: options
+                incomplete.filter { $0.isUpcoming(now: now, calendar: calendar) }
             )
             let anytimeItems = sortItems(
-                incomplete.filter(\.isAnytime),
-                options: options
+                incomplete.filter(\.isAnytime)
             )
 
             if !todayItems.isEmpty {
@@ -83,7 +66,7 @@ public struct ReminderSectionBuilder: Sendable {
                 guard let listItems = grouped[list.id], !listItems.isEmpty else {
                     continue
                 }
-                let sorted = sortItems(listItems, options: options)
+                let sorted = sortItems(listItems)
                 let hasDuplicateTitle = (titleCounts[list.title.lowercased()] ?? 0) > 1
                 sections.append(ReminderSection(
                     id: "list-\(list.id)",
@@ -163,56 +146,40 @@ public struct ReminderSectionBuilder: Sendable {
         }
     }
 
-    // MARK: - Sorting (stable, deterministic)
+    // MARK: - Sorting (stable, deterministic: due dates on top, flag+priority, oldest first)
 
-    private static func sortScheduleDated(
-        _ reminders: [ReminderSnapshot],
-        options: Options
-    ) -> [ReminderSnapshot] {
+    private static func sortScheduleDated(_ reminders: [ReminderSnapshot]) -> [ReminderSnapshot] {
         reminders
-            .map { sortingSubtasks(of: $0, options: options) }
+            .map(sortingSubtasks(of:))
             .sorted { lhs, rhs in
                 let lhsDate = lhs.dueDate ?? .distantFuture
                 let rhsDate = rhs.dueDate ?? .distantFuture
                 if lhsDate != rhsDate {
                     return lhsDate < rhsDate
                 }
-                return compareByTierAndOrder(lhs, rhs, options: options)
+                return compareByTierAndOldestFirst(lhs, rhs)
             }
     }
 
-    public static func sortItems(
-        _ reminders: [ReminderSnapshot],
-        options: Options
-    ) -> [ReminderSnapshot] {
-        let withSortedSubtasks = reminders.map { sortingSubtasks(of: $0, options: options) }
-        if options.showRemindersWithDueDateOnTop {
-            // Stable separation (never unstable partition)
-            let dated = withSortedSubtasks.filter(\.hasDueDate).sorted { lhs, rhs in
-                let lhsDate = lhs.dueDate ?? .distantFuture
-                let rhsDate = rhs.dueDate ?? .distantFuture
-                if lhsDate != rhsDate {
-                    return lhsDate < rhsDate
-                }
-                return compareByTierAndOrder(lhs, rhs, options: options)
+    public static func sortItems(_ reminders: [ReminderSnapshot]) -> [ReminderSnapshot] {
+        let withSortedSubtasks = reminders.map(sortingSubtasks(of:))
+        let dated = withSortedSubtasks.filter(\.hasDueDate).sorted { lhs, rhs in
+            let lhsDate = lhs.dueDate ?? .distantFuture
+            let rhsDate = rhs.dueDate ?? .distantFuture
+            if lhsDate != rhsDate {
+                return lhsDate < rhsDate
             }
-            let undated = withSortedSubtasks.filter(\.isAnytime).sorted { lhs, rhs in
-                compareByTierAndOrder(lhs, rhs, options: options)
-            }
-            return dated + undated
+            return compareByTierAndOldestFirst(lhs, rhs)
         }
-
-        return withSortedSubtasks.sorted { lhs, rhs in
-            compareByTierAndOrder(lhs, rhs, options: options)
+        let undated = withSortedSubtasks.filter(\.isAnytime).sorted { lhs, rhs in
+            compareByTierAndOldestFirst(lhs, rhs)
         }
+        return dated + undated
     }
 
-    private static func sortingSubtasks(
-        of reminder: ReminderSnapshot,
-        options: Options
-    ) -> ReminderSnapshot {
+    private static func sortingSubtasks(of reminder: ReminderSnapshot) -> ReminderSnapshot {
         guard !reminder.subtasks.isEmpty else { return reminder }
-        let sortedSubtasks = sortItems(reminder.subtasks, options: options)
+        let sortedSubtasks = sortItems(reminder.subtasks)
         return ReminderSnapshot(
             id: reminder.id,
             calendarId: reminder.calendarId,
@@ -237,50 +204,22 @@ public struct ReminderSectionBuilder: Sendable {
         )
     }
 
-    private static func compareByTierAndOrder(
+    private static func compareByTierAndOldestFirst(
         _ lhs: ReminderSnapshot,
-        _ rhs: ReminderSnapshot,
-        options: Options
+        _ rhs: ReminderSnapshot
     ) -> Bool {
-        if options.sortRemindersByFlagAndPriority {
-            if lhs.isFlagged != rhs.isFlagged {
-                return lhs.isFlagged
-            }
-            if lhs.priority.sortRank != rhs.priority.sortRank {
-                return lhs.priority.sortRank > rhs.priority.sortRank
-            }
+        if lhs.isFlagged != rhs.isFlagged {
+            return lhs.isFlagged
         }
-
-        switch options.sortingOrder {
-        case .defaultOrder:
-            let lhsIdx = lhs.listOrderIndex ?? Int.max
-            let rhsIdx = rhs.listOrderIndex ?? Int.max
-            if lhsIdx != rhsIdx {
-                return lhsIdx < rhsIdx
-            }
-            let lhsCreated = lhs.creationDate ?? .distantPast
-            let rhsCreated = rhs.creationDate ?? .distantPast
-            if lhsCreated != rhsCreated {
-                return lhsCreated > rhsCreated
-            }
-            return lhs.id < rhs.id
-
-        case .newestFirst:
-            let lhsDate = lhs.completionDate ?? lhs.creationDate ?? .distantPast
-            let rhsDate = rhs.completionDate ?? rhs.creationDate ?? .distantPast
-            if lhsDate != rhsDate {
-                return lhsDate > rhsDate
-            }
-            return lhs.id < rhs.id
-
-        case .oldestFirst:
-            let lhsDate = lhs.completionDate ?? lhs.creationDate ?? .distantPast
-            let rhsDate = rhs.completionDate ?? rhs.creationDate ?? .distantPast
-            if lhsDate != rhsDate {
-                return lhsDate < rhsDate
-            }
-            return lhs.id < rhs.id
+        if lhs.priority.sortRank != rhs.priority.sortRank {
+            return lhs.priority.sortRank > rhs.priority.sortRank
         }
+        let lhsDate = lhs.completionDate ?? lhs.creationDate ?? .distantPast
+        let rhsDate = rhs.completionDate ?? rhs.creationDate ?? .distantPast
+        if lhsDate != rhsDate {
+            return lhsDate < rhsDate
+        }
+        return lhs.id < rhs.id
     }
 
     private static func sortCompleted(_ reminders: [ReminderSnapshot]) -> [ReminderSnapshot] {

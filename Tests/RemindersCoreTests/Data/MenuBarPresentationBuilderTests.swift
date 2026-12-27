@@ -23,8 +23,8 @@ struct MenuBarPresentationBuilderTests {
         return fixedCalendar.date(from: components)!
     }
 
-    @Test("Computes due, today, allReminders, and disabled counters respecting calendar filter")
-    func counterTypesAndCalendarFilter() {
+    @Test("iconOnly and iconAndCount respect Today+overdue rule and active list filters")
+    func iconOnlyAndIconAndCount() {
         let now = date(year: 2026, month: 6, day: 15, hour: 12, minute: 0)
         let reminders = [
             ReminderSnapshot(
@@ -36,14 +36,14 @@ struct MenuBarPresentationBuilderTests {
             ),
             ReminderSnapshot(
                 id: "today",
-                calendarId: "l1",
+                calendarId: "l2",
                 title: "Today untimed",
                 dueDate: date(year: 2026, month: 6, day: 15),
                 hasTime: false
             ),
             ReminderSnapshot(
                 id: "future",
-                calendarId: "l2",
+                calendarId: "l1",
                 title: "Future",
                 dueDate: date(year: 2026, month: 6, day: 18),
                 hasTime: false
@@ -58,61 +58,47 @@ struct MenuBarPresentationBuilderTests {
             ),
         ]
 
-        let due = MenuBarPresentationBuilder.build(
+        let iconOnly = MenuBarPresentationBuilder.build(
             reminders: reminders,
             selectedListIds: nil,
-            configuration: .init(counterType: .due),
+            displayMode: .iconOnly,
             now: now,
             calendar: fixedCalendar
         )
-        #expect(due.presentation.count == 1)
+        #expect(iconOnly.presentation.count == 0)
+        #expect(iconOnly.presentation.buttonTitle == "")
+        #expect(iconOnly.nextTransitionDate == nil)
 
-        let today = MenuBarPresentationBuilder.build(
+        let unfilteredCount = MenuBarPresentationBuilder.build(
             reminders: reminders,
             selectedListIds: nil,
-            configuration: .init(counterType: .today),
+            displayMode: .iconAndCount,
             now: now,
             calendar: fixedCalendar
         )
-        #expect(today.presentation.count == 2)
+        #expect(unfilteredCount.presentation.count == 2)
+        #expect(unfilteredCount.presentation.buttonTitle == "2")
+        #expect(unfilteredCount.nextTransitionDate != nil)
 
-        let allUnfiltered = MenuBarPresentationBuilder.build(
+        let filteredCount = MenuBarPresentationBuilder.build(
             reminders: reminders,
             selectedListIds: ["l1"],
-            configuration: .init(counterType: .allReminders, filterByCalendar: false),
+            displayMode: .iconAndCount,
             now: now,
             calendar: fixedCalendar
         )
-        #expect(allUnfiltered.presentation.count == 3)
-
-        let allFiltered = MenuBarPresentationBuilder.build(
-            reminders: reminders,
-            selectedListIds: ["l1"],
-            configuration: .init(counterType: .allReminders, filterByCalendar: true),
-            now: now,
-            calendar: fixedCalendar
-        )
-        #expect(allFiltered.presentation.count == 2)
-
-        let disabled = MenuBarPresentationBuilder.build(
-            reminders: reminders,
-            selectedListIds: nil,
-            configuration: .init(counterType: .disabled),
-            now: now,
-            calendar: fixedCalendar
-        )
-        #expect(disabled.presentation.count == 0)
-        #expect(disabled.presentation.buttonTitle == "")
+        #expect(filteredCount.presentation.count == 1)
+        #expect(filteredCount.presentation.buttonTitle == "1")
     }
 
-    @Test("Computes timed countdown, grace-period Now, truncation, and today fallback preview")
-    func previewFormattingAndPriority() {
+    @Test("nextReminder shows nearest timed within 24h, grace Now, 22-char truncation, today fallback, and empty fallback")
+    func nextReminderMode() {
         let now = date(year: 2026, month: 6, day: 15, hour: 12, minute: 0)
 
         let soonTimed = ReminderSnapshot(
             id: "soon",
             calendarId: "l1",
-            title: "Standup meeting with engineering",
+            title: "Standup meeting with engineering team",
             dueDate: date(year: 2026, month: 6, day: 15, hour: 12, minute: 10),
             hasTime: true
         )
@@ -130,57 +116,57 @@ struct MenuBarPresentationBuilderTests {
             dueDate: date(year: 2026, month: 6, day: 15),
             hasTime: false
         )
+        let farTimed = ReminderSnapshot(
+            id: "far",
+            calendarId: "l1",
+            title: "Next week flight",
+            dueDate: date(year: 2026, month: 6, day: 20, hour: 10, minute: 0),
+            hasTime: true
+        )
 
-        // Future within timeAhead beats grace period and truncates to maxLength
+        // Future within 24h beats grace period and truncates at 22 chars
         let res1 = MenuBarPresentationBuilder.build(
             reminders: [graceTimed, soonTimed, todayUntimed],
             selectedListIds: nil,
-            configuration: .init(
-                counterType: .today,
-                previewEnabled: true,
-                previewTimeAhead: .fifteenMinutes,
-                previewMaxLength: 10,
-                hideCounterWhenPreviewIsShown: false
-            ),
+            displayMode: .nextReminder,
             now: now,
             calendar: fixedCalendar
         )
-        #expect(res1.presentation.previewText == "10m: Standup me…")
-        #expect(res1.presentation.buttonTitle == "3 · 10m: Standup me…")
+        #expect(res1.presentation.previewText == "10m: Standup meeting with e…")
+        #expect(res1.presentation.buttonTitle == "10m: Standup meeting with e…")
         #expect(res1.nextTransitionDate != nil)
 
-        // Grace period shows "Now:" when no future candidate is in window
+        // Grace period shows "Now:" when no future timed reminder is within 24h
         let res2 = MenuBarPresentationBuilder.build(
             reminders: [graceTimed, todayUntimed],
             selectedListIds: nil,
-            configuration: .init(
-                counterType: .today,
-                hideIconWhenContentIsShown: true,
-                previewEnabled: true,
-                previewTimeAhead: .fifteenMinutes,
-                previewMaxLength: 20,
-                hideCounterWhenPreviewIsShown: true
-            ),
+            displayMode: .nextReminder,
             now: now,
             calendar: fixedCalendar
         )
         #expect(res2.presentation.previewText == "Now: Call dentist")
         #expect(res2.presentation.buttonTitle == "Now: Call dentist")
-        #expect(res2.presentation.shouldShowIcon == false)
 
-        // Untimed today fallback when enabled
+        // Today untimed fallback when no timed reminder in window
         let res3 = MenuBarPresentationBuilder.build(
             reminders: [todayUntimed],
             selectedListIds: nil,
-            configuration: .init(
-                counterType: .disabled,
-                previewEnabled: true,
-                previewMaxLength: 10,
-                previewShowTodayReminders: true
-            ),
+            displayMode: .nextReminder,
             now: now,
             calendar: fixedCalendar
         )
         #expect(res3.presentation.previewText == "Today: Buy milk")
+        #expect(res3.presentation.buttonTitle == "Today: Buy milk")
+
+        // Beyond 24h with no today reminder shows empty title (icon only)
+        let res4 = MenuBarPresentationBuilder.build(
+            reminders: [farTimed],
+            selectedListIds: nil,
+            displayMode: .nextReminder,
+            now: now,
+            calendar: fixedCalendar
+        )
+        #expect(res4.presentation.previewText == nil)
+        #expect(res4.presentation.buttonTitle == "")
     }
 }

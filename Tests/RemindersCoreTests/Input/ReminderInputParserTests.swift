@@ -30,16 +30,14 @@ struct ReminderInputParserTests {
     private func makeContext(
         lists: [ListDescriptor] = [],
         knownTags: [ReminderTag] = [],
-        defaultListId: String? = nil,
-        autoSuggestToday: Bool = false
+        defaultListId: String? = nil
     ) -> InputParserContext {
         InputParserContext(
             now: fixedNow,
             calendar: utcCalendar,
             lists: lists,
             knownTags: knownTags,
-            defaultListId: defaultListId,
-            autoSuggestToday: autoSuggestToday
+            defaultListId: defaultListId
         )
     }
 
@@ -224,20 +222,6 @@ struct ReminderInputParserTests {
         #expect(parsed.cleanTitle == "Fix bug")
         #expect(parsed.tags.map(\.name) == ["Beta", "Alpha"])
         #expect(parsed.dueDate == makeDate(2026, 3, 12))
-    }
-
-    @Test("autoSuggestToday applies only when no date parsed and title is non-empty")
-    func autoSuggestToday() {
-        let ctx = makeContext(autoSuggestToday: true)
-
-        let plain = parser.parse("Water plants", context: ctx)
-        #expect(plain.dueDate == makeDate(2026, 3, 11))
-        #expect(plain.isAutoSuggestedDate == true)
-
-        let tokenOnly = parser.parse("#home", context: ctx)
-        #expect(tokenOnly.canCreate == false)
-        #expect(tokenOnly.dueDate == nil)
-        #expect(tokenOnly.isAutoSuggestedDate == false)
     }
 
     // MARK: - Same-Name Lists & Autocomplete

@@ -12,6 +12,7 @@ public protocol RemindersStoreProtocol: AnyObject {
     var defaultListId: String? { get }
     var menuBarPresentation: MenuBarPresentation { get }
     var lastError: AppError? { get }
+    var pendingCompletionUndo: CompletionUndoRecord? { get }
 
     func list(for id: String) -> ListDescriptor?
 
@@ -22,6 +23,8 @@ public protocol RemindersStoreProtocol: AnyObject {
     func createReminder(_ draft: ReminderDraft) async
     func updateReminder(id: String, draft: ReminderDraft) async
     func toggleComplete(reminderId: String, includeSubtasks: Bool) async
+    func undoLastCompletion() async
+    func dismissCompletionUndo()
     func deleteReminder(id: String) async
     func moveReminder(id: String, toListId: String) async
     func setDueDate(_ date: Date?, hasTime: Bool, reminderId: String) async

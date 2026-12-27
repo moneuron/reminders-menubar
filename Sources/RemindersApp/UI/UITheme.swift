@@ -4,8 +4,17 @@ import RemindersCore
 import SwiftUI
 
 public enum UITheme {
-    public static let popoverWidth: CGFloat = 340
-    public static let popoverHeight: CGFloat = 480
+    public static let popoverWidth: CGFloat = 300
+    public static let popoverMinHeight: CGFloat = 96
+    public static let popoverMaxHeight: CGFloat = 480
+
+    /// Shared geometry tokens guaranteeing one clean left edge across input `+`, section headers, and circles.
+    public static let horizontalInset: CGFloat = 14
+    public static let rowHighlightInset: CGFloat = 6
+    public static let rowInnerHorizontalPadding: CGFloat = horizontalInset - rowHighlightInset // 8 pt
+    public static let leadingColumnWidth: CGFloat = 16
+    public static let columnSpacing: CGFloat = 10
+    public static let textColumnLeading: CGFloat = horizontalInset + leadingColumnWidth + columnSpacing // 40 pt
 
     public static let overdueRed = Color.red
     public static let flagOrange = Color.orange
@@ -24,77 +33,8 @@ public enum UITheme {
         return backgroundSurface
     }
 
-    public static func inputBackground(isTransparent: Bool) -> Color {
-        isTransparent ? textFieldTransparentSurface : textFieldSurface
-    }
-
     public static func hoverBackground() -> Color {
-        buttonHoverSurface.opacity(0.55)
-    }
-
-    private static let backgroundSurface = dynamicSRGB(
-        light: (red: 1.000, green: 1.000, blue: 1.000, alpha: 1.000),
-        dark: (red: 0.118, green: 0.118, blue: 0.118, alpha: 1.000)
-    )
-
-    private static let buttonHoverSurface = dynamicSRGB(
-        light: (red: 227.0 / 255.0, green: 228.0 / 255.0, blue: 230.0 / 255.0, alpha: 1.000),
-        dark: (red: 64.0 / 255.0, green: 65.0 / 255.0, blue: 68.0 / 255.0, alpha: 1.000)
-    )
-
-    private static let textFieldSurface = dynamicSRGB(
-        light: (red: 237.0 / 255.0, green: 237.0 / 255.0, blue: 237.0 / 255.0, alpha: 1.000),
-        dark: (red: 0.161, green: 0.161, blue: 0.161, alpha: 1.000),
-        darkHighContrast: (red: 51.0 / 255.0, green: 51.0 / 255.0, blue: 51.0 / 255.0, alpha: 1.000)
-    )
-
-    private static let textFieldTransparentSurface = dynamicSRGB(
-        light: (red: 1.000, green: 1.000, blue: 1.000, alpha: 0.450),
-        dark: (red: 0.250, green: 0.250, blue: 0.250, alpha: 0.450)
-    )
-
-    private struct SRGB {
-        let red: CGFloat
-        let green: CGFloat
-        let blue: CGFloat
-        let alpha: CGFloat
-    }
-
-    private static func dynamicSRGB(
-        light: (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat),
-        dark: (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat),
-        darkHighContrast: (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat)? = nil
-    ) -> Color {
-        let lightColor = SRGB(red: light.red, green: light.green, blue: light.blue, alpha: light.alpha)
-        let darkColor = SRGB(red: dark.red, green: dark.green, blue: dark.blue, alpha: dark.alpha)
-        let darkHCColor = darkHighContrast.map {
-            SRGB(red: $0.red, green: $0.green, blue: $0.blue, alpha: $0.alpha)
-        } ?? darkColor
-
-        let nsColor = NSColor(name: nil) { appearance in
-            let match = appearance.bestMatch(from: [
-                .aqua,
-                .darkAqua,
-                .accessibilityHighContrastAqua,
-                .accessibilityHighContrastDarkAqua
-            ])
-            let resolved: SRGB
-            switch match {
-            case .accessibilityHighContrastDarkAqua:
-                resolved = darkHCColor
-            case .darkAqua:
-                resolved = darkColor
-            default:
-                resolved = lightColor
-            }
-            return NSColor(
-                srgbRed: resolved.red,
-                green: resolved.green,
-                blue: resolved.blue,
-                alpha: resolved.alpha
-            )
-        }
-        return Color(nsColor: nsColor)
+        Color.primary.opacity(0.055)
     }
 
     public static func selectedRowBackground() -> Color {
@@ -111,6 +51,53 @@ public enum UITheme {
     public static func cardBorder() -> Color {
         Color.primary.opacity(0.10)
     }
+
+    public static func hairlineSeparator() -> Color {
+        Color.primary.opacity(0.10)
+    }
+
+    private static let backgroundSurface = dynamicSRGB(
+        light: (red: 1.000, green: 1.000, blue: 1.000, alpha: 1.000),
+        dark: (red: 0.118, green: 0.118, blue: 0.118, alpha: 1.000)
+    )
+
+    private struct SRGB {
+        let red: CGFloat
+        let green: CGFloat
+        let blue: CGFloat
+        let alpha: CGFloat
+    }
+
+    private static func dynamicSRGB(
+        light: (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat),
+        dark: (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat)
+    ) -> Color {
+        let lightColor = SRGB(red: light.red, green: light.green, blue: light.blue, alpha: light.alpha)
+        let darkColor = SRGB(red: dark.red, green: dark.green, blue: dark.blue, alpha: dark.alpha)
+
+        let nsColor = NSColor(name: nil) { appearance in
+            let match = appearance.bestMatch(from: [
+                .aqua,
+                .darkAqua,
+                .accessibilityHighContrastAqua,
+                .accessibilityHighContrastDarkAqua
+            ])
+            let resolved: SRGB
+            switch match {
+            case .darkAqua, .accessibilityHighContrastDarkAqua:
+                resolved = darkColor
+            default:
+                resolved = lightColor
+            }
+            return NSColor(
+                srgbRed: resolved.red,
+                green: resolved.green,
+                blue: resolved.blue,
+                alpha: resolved.alpha
+            )
+        }
+        return Color(nsColor: nsColor)
+    }
 }
 
 public extension RGBAColor {
@@ -123,18 +110,8 @@ public extension RGBAColor {
     }
 }
 
-public extension RmbColorScheme {
-    var swiftUIColorScheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
-}
-
-/// Loads saved menu bar icons from the packaged SwiftPM resource bundle safely under App Sandbox,
-/// with SF Symbol support and a non-recursive fallback.
+/// Loads the minimal monochrome template menu bar logo from the packaged SwiftPM resource bundle
+/// safely under App Sandbox, with a non-recursive SF Symbol fallback.
 public enum RmbIconRenderer {
     private static var resourceBundle: Bundle {
         if let url = Bundle.main.url(forResource: "RemindersMenuBar_RemindersApp", withExtension: "bundle"),
@@ -144,18 +121,12 @@ public enum RmbIconRenderer {
         return Bundle.module
     }
 
-    public static func image(for icon: RmbIcon) -> NSImage {
-        if icon.isSFSymbol {
-            if let symbol = NSImage(systemSymbolName: icon.rawValue, accessibilityDescription: icon.displayName) {
-                symbol.isTemplate = true
-                return symbol
-            }
-        } else if let bundled = loadBundledTemplateImage(named: icon.rawValue) {
+    public static func defaultMenuBarIcon() -> NSImage {
+        if let bundled = loadBundledTemplateImage(named: "icon-default") {
             return bundled
         }
 
-        // Safe non-recursive fallback
-        if let fallback = NSImage(systemSymbolName: "checklist", accessibilityDescription: icon.displayName) {
+        if let fallback = NSImage(systemSymbolName: "checklist", accessibilityDescription: "Reminders MenuBar") {
             fallback.isTemplate = true
             return fallback
         }
@@ -243,19 +214,6 @@ public enum ReminderDateFormatter {
         timeFormatter.dateStyle = .none
         timeFormatter.timeStyle = .short
         return "\(dateString), \(timeFormatter.string(from: date))"
-    }
-
-    public static func timeExampleString(
-        locale: Locale = .autoupdatingCurrent,
-        calendar: Calendar = .autoupdatingCurrent
-    ) -> String {
-        let example = calendar.date(bySettingHour: 15, minute: 0, second: 0, of: Date()) ?? Date()
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = locale
-        formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        return "tomorrow at \(formatter.string(from: example).lowercased(with: locale))"
     }
 
     public static func nextExactHour(from date: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> Date {

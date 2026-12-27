@@ -11,6 +11,7 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
     private let makePopoverContent: () -> NSViewController
 
     private var didCloseDate: Date = .distantPast
+    private var desiredPopoverHeight: CGFloat
     private nonisolated(unsafe) var globalClickMonitor: Any?
     private nonisolated(unsafe) var localClickMonitor: Any?
 
@@ -27,7 +28,7 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
     public init(
         store: RemindersStore,
         rightClickMenuHelper: RightClickMenuHelper,
-        popoverSize: NSSize = NSSize(width: 340, height: 480),
+        initialPopoverHeight: CGFloat = 180,
         makePopoverContent: @escaping () -> NSViewController
     ) {
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -35,9 +36,10 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
         self.store = store
         self.rightClickMenuHelper = rightClickMenuHelper
         self.makePopoverContent = makePopoverContent
+        self.desiredPopoverHeight = min(max(initialPopoverHeight, UITheme.popoverMinHeight), UITheme.popoverMaxHeight)
         super.init()
 
-        popover.contentSize = popoverSize
+        popover.contentSize = NSSize(width: UITheme.popoverWidth, height: desiredPopoverHeight)
         popover.animates = false
         popover.behavior = .transient
         popover.delegate = self
@@ -49,17 +51,24 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
     public func applyPresentation(_ presentation: MenuBarPresentation) {
         guard let button = statusItem.button else { return }
         button.title = presentation.buttonTitle
-        button.image = presentation.shouldShowIcon ? RmbIconLoader.image(for: presentation.icon) : nil
+        button.image = RmbIconLoader.menuBarIcon()
     }
 
-    public func applyAppearance(colorScheme: RmbColorScheme) {
-        switch colorScheme {
-        case .system:
-            popover.appearance = nil
-        case .light:
-            popover.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            popover.appearance = NSAppearance(named: .darkAqua)
+    public func updatePopoverHeight(_ height: CGFloat) {
+        let clamped = ceil(min(max(height, UITheme.popoverMinHeight), UITheme.popoverMaxHeight))
+        guard abs(desiredPopoverHeight - clamped) >= 1 || abs(popover.contentSize.height - clamped) >= 1 else {
+            return
+        }
+        desiredPopoverHeight = clamped
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let target = self.desiredPopoverHeight
+            guard abs(self.popover.contentSize.height - target) >= 1
+                    || abs(self.popover.contentSize.width - UITheme.popoverWidth) >= 1 else {
+                return
+            }
+            self.popover.contentSize = NSSize(width: UITheme.popoverWidth, height: target)
         }
     }
 
@@ -131,10 +140,10 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
 
     private func openPopover() {
         guard let button = statusItem.button else { return }
-        applyAppearance(colorScheme: store.preferences.rmbColorScheme)
         if popover.contentViewController == nil {
             popover.contentViewController = makePopoverContent()
         }
+        popover.contentSize = NSSize(width: UITheme.popoverWidth, height: desiredPopoverHeight)
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()

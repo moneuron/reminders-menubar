@@ -75,6 +75,9 @@ public struct ReminderInlineEditorView: View {
 
             footerActions
         }
+        .onExitCommand {
+            onDone()
+        }
         .onChange(of: focusedField) { _, field in
             onTextFocusChanged(field != nil)
         }

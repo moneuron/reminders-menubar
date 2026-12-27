@@ -5,18 +5,15 @@ import Foundation
 public final class RightClickMenuHelper: NSObject {
     private let onReload: () -> Void
     private let onOpenSettings: () -> Void
-    private let onOpenAbout: () -> Void
     private let onQuit: () -> Void
 
     public init(
         onReload: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void,
-        onOpenAbout: @escaping () -> Void,
         onQuit: @escaping () -> Void
     ) {
         self.onReload = onReload
         self.onOpenSettings = onOpenSettings
-        self.onOpenAbout = onOpenAbout
         self.onQuit = onQuit
         super.init()
     }
@@ -33,11 +30,6 @@ public final class RightClickMenuHelper: NSObject {
             title: "Settings…",
             action: #selector(handleOpenSettings),
             symbolName: "gearshape"
-        ))
-        menu.addItem(makeItem(
-            title: "About Reminders MenuBar",
-            action: #selector(handleOpenAbout),
-            symbolName: "info.circle"
         ))
         menu.addItem(.separator())
         menu.addItem(makeItem(
@@ -61,10 +53,6 @@ public final class RightClickMenuHelper: NSObject {
 
     @objc private func handleOpenSettings() {
         onOpenSettings()
-    }
-
-    @objc private func handleOpenAbout() {
-        onOpenAbout()
     }
 
     @objc private func handleQuit() {

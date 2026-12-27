@@ -138,8 +138,7 @@ public struct ReminderInputParser: InputParserProtocol, Sendable {
         highlightSpans.sort { $0.range.lowerBound < $1.range.lowerBound }
         let cleanTitle = removeHighlightSpans(highlightSpans, from: rawText)
 
-        // 6. Apply pure domain invariants (urgent requires time; recurrence requires date; autoSuggestToday).
-        var isAutoSuggestedDate = false
+        // 6. Apply pure domain invariants (urgent requires time; recurrence requires date).
         if isUrgent {
             if let existingDate = dueDate {
                 if !hasTime {
@@ -150,15 +149,9 @@ public struct ReminderInputParser: InputParserProtocol, Sendable {
                 dueDate = Self.nextExactHour(of: context.now, relativeTo: context.now, calendar: context.calendar)
                 hasTime = true
             }
-        } else if dueDate == nil {
-            if recurrence != .none {
-                dueDate = context.calendar.startOfDay(for: context.now)
-                hasTime = false
-            } else if context.autoSuggestToday && !cleanTitle.isEmpty {
-                dueDate = context.calendar.startOfDay(for: context.now)
-                hasTime = false
-                isAutoSuggestedDate = true
-            }
+        } else if dueDate == nil && recurrence != .none {
+            dueDate = context.calendar.startOfDay(for: context.now)
+            hasTime = false
         }
 
         return ParsedReminderDraft(
@@ -166,7 +159,6 @@ public struct ReminderInputParser: InputParserProtocol, Sendable {
             cleanTitle: cleanTitle,
             dueDate: dueDate,
             hasTime: hasTime,
-            isAutoSuggestedDate: isAutoSuggestedDate,
             listId: matchedListId,
             priority: matchedPriority,
             isFlagged: isFlagged,

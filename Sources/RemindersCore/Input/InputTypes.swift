@@ -26,22 +26,19 @@ public struct InputParserContext: Sendable, Equatable {
     public let lists: [ListDescriptor]
     public let knownTags: [ReminderTag]
     public let defaultListId: String?
-    public let autoSuggestToday: Bool
 
     public init(
         now: Date = Date(),
         calendar: Calendar = .current,
         lists: [ListDescriptor] = [],
         knownTags: [ReminderTag] = [],
-        defaultListId: String? = nil,
-        autoSuggestToday: Bool = false
+        defaultListId: String? = nil
     ) {
         self.now = now
         self.calendar = calendar
         self.lists = lists
         self.knownTags = knownTags
         self.defaultListId = defaultListId
-        self.autoSuggestToday = autoSuggestToday
     }
 }
 
@@ -50,7 +47,6 @@ public struct ParsedReminderDraft: Sendable, Equatable {
     public let cleanTitle: String
     public let dueDate: Date?
     public let hasTime: Bool
-    public let isAutoSuggestedDate: Bool
     public let listId: String?
     public let priority: ReminderPriority
     public let isFlagged: Bool
@@ -64,7 +60,6 @@ public struct ParsedReminderDraft: Sendable, Equatable {
         cleanTitle: "",
         dueDate: nil,
         hasTime: false,
-        isAutoSuggestedDate: false,
         listId: nil,
         priority: .none,
         isFlagged: false,
@@ -79,7 +74,6 @@ public struct ParsedReminderDraft: Sendable, Equatable {
         cleanTitle: String,
         dueDate: Date? = nil,
         hasTime: Bool = false,
-        isAutoSuggestedDate: Bool = false,
         listId: String? = nil,
         priority: ReminderPriority = .none,
         isFlagged: Bool = false,
@@ -92,7 +86,6 @@ public struct ParsedReminderDraft: Sendable, Equatable {
         self.cleanTitle = cleanTitle
         self.dueDate = dueDate
         self.hasTime = hasTime
-        self.isAutoSuggestedDate = isAutoSuggestedDate
         self.listId = listId
         self.priority = priority
         self.isFlagged = isFlagged

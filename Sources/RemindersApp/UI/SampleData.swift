@@ -5,34 +5,14 @@ import RemindersCore
 @MainActor
 @Observable
 public final class SamplePreferencesStore: PreferencesStoreProtocol {
-    public var reminderMenuBarIcon: RmbIcon = .defaultIcon { didSet { onChange?() } }
-    public var calendarIdentifiersFilter: [String]? = nil { didSet { onChange?() } }
+    public var menuBarDisplayMode: MenuBarDisplayMode = .iconAndCount { didSet { onChange?() } }
     public var calendarIdentifierForSaving: String? = "list-personal" { didSet { onChange?() } }
+    public var calendarIdentifiersFilter: [String]? = nil { didSet { onChange?() } }
     public var tagsFilter: [String] = [] { didSet { onChange?() } }
-    public var autoSuggestToday: Bool = false { didSet { onChange?() } }
-    public var closePopoverAfterCreatingReminder: Bool = false { didSet { onChange?() } }
-    public var rmbColorScheme: RmbColorScheme = .system { didSet { onChange?() } }
-    public var preferTransparentBackground: Bool = true { didSet { onChange?() } }
-    public var reduceTransparency: Bool = false { didSet { onChange?() } }
-    public var isTransparencyEnabled: Bool { preferTransparentBackground && !reduceTransparency }
-    public var showRemindersWithDueDateOnTop: Bool = true { didSet { onChange?() } }
-    public var sortRemindersByFlagAndPriority: Bool = true { didSet { onChange?() } }
-    public var reminderSortingOrder: RmbSortingOrder = .newestFirst { didSet { onChange?() } }
-    public var showExternalLinksInReminderItem: Bool = true { didSet { onChange?() } }
-    public var showNotesInReminderItem: Bool = true { didSet { onChange?() } }
-    public var completionAnimationEnabled: Bool = true { didSet { onChange?() } }
-    public var menuBarCounterType: RmbMenuBarCounterType = .today { didSet { onChange?() } }
-    public var filterMenuBarContentByCalendar: Bool = false { didSet { onChange?() } }
-    public var hideMenuBarIconWhenContentIsShown: Bool = false { didSet { onChange?() } }
-    public var menuBarReminderPreviewEnabled: Bool = false { didSet { onChange?() } }
-    public var menuBarReminderPreviewTimeAhead: RmbMenuBarPreviewTimeAhead = .fifteenMinutes { didSet { onChange?() } }
-    public var menuBarReminderPreviewMaxLength: Int = 15 { didSet { onChange?() } }
-    public var hideCounterWhenReminderPreviewIsShown: Bool = false { didSet { onChange?() } }
-    public var menuBarReminderPreviewShowTodayReminders: Bool = false { didSet { onChange?() } }
-    public var copyPropertyOptions: [CopyPropertyOption] = CopyProperty.defaultOptions { didSet { onChange?() } }
-    public var copyIncludePropertyNames: Bool = false { didSet { onChange?() } }
     public var groupingMode: GroupingMode = .schedule { didSet { onChange?() } }
     public var showCompletedReminders: Bool = false { didSet { onChange?() } }
+    public var reduceTransparency: Bool = false { didSet { onChange?() } }
+    public var isTransparencyEnabled: Bool { !reduceTransparency }
     public var onChange: (() -> Void)?
 
     public init() {}
@@ -73,18 +53,25 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
     public var defaultListId: String? = "list-personal"
     public var menuBarPresentation: MenuBarPresentation = MenuBarPresentation()
     public var lastError: AppError?
+    public var pendingCompletionUndo: CompletionUndoRecord?
 
     private let preferences: any PreferencesStoreProtocol
     private var listsById: [String: ListDescriptor] = [:]
+    private var undoDismissTask: Task<Void, Never>?
 
-    public init(preferences: any PreferencesStoreProtocol = SamplePreferencesStore()) {
+    public init(
+        preferences: any PreferencesStoreProtocol = SamplePreferencesStore(),
+        lists: [ListDescriptor]? = nil,
+        reminders: [ReminderSnapshot]? = nil
+    ) {
         self.preferences = preferences
-        self.lists = Self.makeSampleLists()
-        self.allReminders = Self.makeSampleReminders()
-        self.listsById = Dictionary(uniqueKeysWithValues: lists.map { ($0.id, $0) })
+        self.lists = lists ?? Self.makeSampleLists()
+        self.allReminders = reminders ?? Self.makeSampleReminders()
+        self.listsById = Dictionary(uniqueKeysWithValues: self.lists.map { ($0.id, $0) })
+        self.defaultListId = preferences.calendarIdentifierForSaving ?? self.lists.first(where: \.isDefault)?.id ?? self.lists.first?.id
         self.filter = ReminderFilter(
-            selectedListIds: nil,
-            selectedTags: [],
+            selectedListIds: preferences.calendarIdentifiersFilter.map(Set.init),
+            selectedTags: Set(preferences.tagsFilter.map(ReminderTag.init)),
             showCompleted: preferences.showCompletedReminders,
             groupingMode: preferences.groupingMode
         )
@@ -96,7 +83,11 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
     }
 
     public func start() {}
-    public func stop() {}
+
+    public func stop() {
+        undoDismissTask?.cancel()
+        undoDismissTask = nil
+    }
 
     public func requestAuthorization() async {
         authorizationStatus = .authorized
@@ -126,91 +117,66 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
             creationDate: Date(),
             lastModifiedDate: Date()
         )
-        allReminders.insert(newItem, at: 0)
-        defaultListId = draft.calendarId
+        allReminders.append(newItem)
         rebuildDerivedState()
     }
 
     public func updateReminder(id: String, draft: ReminderDraft) async {
         mutateReminder(id: id) { existing in
-            ReminderSnapshot(
-                id: existing.id,
-                calendarId: draft.calendarId,
-                title: draft.title,
-                notes: draft.notes,
-                isCompleted: existing.isCompleted,
-                completionDate: existing.completionDate,
-                dueDate: draft.dueDate,
-                hasTime: draft.hasTime,
-                priority: draft.priority,
-                isFlagged: draft.isFlagged,
-                isUrgent: draft.isUrgent,
-                tags: draft.tags,
-                recurrence: draft.recurrence,
-                recurrenceDescription: draft.recurrence == .custom ? existing.recurrenceDescription : nil,
-                externalLinks: existing.externalLinks,
-                parentId: existing.parentId,
-                subtasks: existing.subtasks,
-                creationDate: existing.creationDate,
-                lastModifiedDate: Date(),
-                listOrderIndex: existing.listOrderIndex
-            )
+            applying(draft: draft, to: existing)
         }
     }
 
     public func toggleComplete(reminderId: String, includeSubtasks: Bool) async {
-        mutateReminder(id: reminderId) { existing in
-            let nextCompleted = !existing.isCompleted
-            let updatedSubtasks = includeSubtasks
-                ? existing.subtasks.map { child in
-                    ReminderSnapshot(
-                        id: child.id,
-                        calendarId: child.calendarId,
-                        title: child.title,
-                        notes: child.notes,
-                        isCompleted: nextCompleted,
-                        completionDate: nextCompleted ? Date() : nil,
-                        dueDate: child.dueDate,
-                        hasTime: child.hasTime,
-                        priority: child.priority,
-                        isFlagged: child.isFlagged,
-                        isUrgent: child.isUrgent,
-                        tags: child.tags,
-                        recurrence: child.recurrence,
-                        recurrenceDescription: child.recurrenceDescription,
-                        externalLinks: child.externalLinks,
-                        parentId: child.parentId,
-                        subtasks: child.subtasks,
-                        creationDate: child.creationDate,
-                        lastModifiedDate: Date(),
-                        listOrderIndex: child.listOrderIndex
-                    )
-                }
-                : existing.subtasks
+        guard let existing = findReminder(id: reminderId, in: allReminders) else { return }
+        let previousStates = collectCompletionStates(from: existing, includeSubtasks: includeSubtasks)
+        let nextCompleted = !existing.isCompleted
 
-            return ReminderSnapshot(
-                id: existing.id,
-                calendarId: existing.calendarId,
-                title: existing.title,
-                notes: existing.notes,
+        mutateReminder(id: reminderId) { current in
+            let updatedSubtasks = includeSubtasks
+                ? current.subtasks.map { child in
+                    Self.copying(child, isCompleted: nextCompleted, completionDate: nextCompleted ? Date() : nil)
+                }
+                : current.subtasks
+            return Self.copying(
+                current,
                 isCompleted: nextCompleted,
                 completionDate: nextCompleted ? Date() : nil,
-                dueDate: existing.dueDate,
-                hasTime: existing.hasTime,
-                priority: existing.priority,
-                isFlagged: existing.isFlagged,
-                isUrgent: existing.isUrgent,
-                tags: existing.tags,
-                recurrence: existing.recurrence,
-                recurrenceDescription: existing.recurrenceDescription,
-                externalLinks: existing.externalLinks,
-                parentId: existing.parentId,
-                subtasks: updatedSubtasks,
-                creationDate: existing.creationDate,
-                lastModifiedDate: Date(),
-                listOrderIndex: existing.listOrderIndex
+                subtasks: updatedSubtasks
             )
         }
+
+        undoDismissTask?.cancel()
+        let record = CompletionUndoRecord(
+            reminderId: existing.id,
+            title: existing.title,
+            didComplete: nextCompleted,
+            previousStates: previousStates
+        )
+        pendingCompletionUndo = record
+        let recordId = record.id
+        undoDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let self else { return }
+            if self.pendingCompletionUndo?.id == recordId {
+                self.pendingCompletionUndo = nil
+                self.undoDismissTask = nil
+            }
+        }
+    }
+
+    public func undoLastCompletion() async {
+        guard let record = pendingCompletionUndo else { return }
+        dismissCompletionUndo()
+        let statesById = Dictionary(uniqueKeysWithValues: record.previousStates.map { ($0.reminderId, $0.wasCompleted) })
+        allReminders = restoringCompletionStates(in: allReminders, statesById: statesById)
+        rebuildDerivedState()
+    }
+
+    public func dismissCompletionUndo() {
+        undoDismissTask?.cancel()
+        undoDismissTask = nil
+        pendingCompletionUndo = nil
     }
 
     public func deleteReminder(id: String) async {
@@ -333,12 +299,8 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
 
     public func formattedCopyText(for reminderId: String) -> String? {
         guard let reminder = findReminder(id: reminderId, in: allReminders) else { return nil }
-        return ReminderCopyFormatter.format(
-            reminder: reminder,
-            listTitle: list(for: reminder.calendarId)?.title,
-            options: preferences.copyPropertyOptions,
-            includePropertyNames: preferences.copyIncludePropertyNames
-        )
+        let text = ReminderCopyFormatter.format(reminder: reminder)
+        return text.isEmpty ? nil : text
     }
 
     public func dismissError() {
@@ -346,6 +308,69 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
     }
 
     // MARK: - Helpers
+
+    private func collectCompletionStates(
+        from item: ReminderSnapshot,
+        includeSubtasks: Bool
+    ) -> [ReminderCompletionState] {
+        var states = [ReminderCompletionState(reminderId: item.id, wasCompleted: item.isCompleted)]
+        if includeSubtasks {
+            for child in item.subtasks {
+                states.append(contentsOf: collectCompletionStates(from: child, includeSubtasks: true))
+            }
+        }
+        return states
+    }
+
+    private func restoringCompletionStates(
+        in items: [ReminderSnapshot],
+        statesById: [String: Bool]
+    ) -> [ReminderSnapshot] {
+        items.map { item in
+            let restoredSubs = item.subtasks.isEmpty
+                ? item.subtasks
+                : restoringCompletionStates(in: item.subtasks, statesById: statesById)
+            if let wasCompleted = statesById[item.id] {
+                return Self.copying(
+                    item,
+                    isCompleted: wasCompleted,
+                    completionDate: wasCompleted ? (item.completionDate ?? Date()) : nil,
+                    subtasks: restoredSubs
+                )
+            }
+            return Self.copying(item, isCompleted: item.isCompleted, completionDate: item.completionDate, subtasks: restoredSubs)
+        }
+    }
+
+    private static func copying(
+        _ item: ReminderSnapshot,
+        isCompleted: Bool,
+        completionDate: Date?,
+        subtasks: [ReminderSnapshot]? = nil
+    ) -> ReminderSnapshot {
+        ReminderSnapshot(
+            id: item.id,
+            calendarId: item.calendarId,
+            title: item.title,
+            notes: item.notes,
+            isCompleted: isCompleted,
+            completionDate: completionDate,
+            dueDate: item.dueDate,
+            hasTime: item.hasTime,
+            priority: item.priority,
+            isFlagged: item.isFlagged,
+            isUrgent: item.isUrgent,
+            tags: item.tags,
+            recurrence: item.recurrence,
+            recurrenceDescription: item.recurrenceDescription,
+            externalLinks: item.externalLinks,
+            parentId: item.parentId,
+            subtasks: subtasks ?? item.subtasks,
+            creationDate: item.creationDate,
+            lastModifiedDate: Date(),
+            listOrderIndex: item.listOrderIndex
+        )
+    }
 
     private func mutateReminder(id: String, transform: (ReminderSnapshot) -> ReminderSnapshot) {
         allReminders = mapping(id: id, in: allReminders, transform: transform)
@@ -363,28 +388,7 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
             }
             if !item.subtasks.isEmpty {
                 let updatedChildren = mapping(id: id, in: item.subtasks, transform: transform)
-                return ReminderSnapshot(
-                    id: item.id,
-                    calendarId: item.calendarId,
-                    title: item.title,
-                    notes: item.notes,
-                    isCompleted: item.isCompleted,
-                    completionDate: item.completionDate,
-                    dueDate: item.dueDate,
-                    hasTime: item.hasTime,
-                    priority: item.priority,
-                    isFlagged: item.isFlagged,
-                    isUrgent: item.isUrgent,
-                    tags: item.tags,
-                    recurrence: item.recurrence,
-                    recurrenceDescription: item.recurrenceDescription,
-                    externalLinks: item.externalLinks,
-                    parentId: item.parentId,
-                    subtasks: updatedChildren,
-                    creationDate: item.creationDate,
-                    lastModifiedDate: item.lastModifiedDate,
-                    listOrderIndex: item.listOrderIndex
-                )
+                return Self.copying(item, isCompleted: item.isCompleted, completionDate: item.completionDate, subtasks: updatedChildren)
             }
             return item
         }
@@ -394,27 +398,11 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
         items.compactMap { item in
             if item.id == id { return nil }
             if !item.subtasks.isEmpty {
-                return ReminderSnapshot(
-                    id: item.id,
-                    calendarId: item.calendarId,
-                    title: item.title,
-                    notes: item.notes,
+                return Self.copying(
+                    item,
                     isCompleted: item.isCompleted,
                     completionDate: item.completionDate,
-                    dueDate: item.dueDate,
-                    hasTime: item.hasTime,
-                    priority: item.priority,
-                    isFlagged: item.isFlagged,
-                    isUrgent: item.isUrgent,
-                    tags: item.tags,
-                    recurrence: item.recurrence,
-                    recurrenceDescription: item.recurrenceDescription,
-                    externalLinks: item.externalLinks,
-                    parentId: item.parentId,
-                    subtasks: removing(id: id, from: item.subtasks),
-                    creationDate: item.creationDate,
-                    lastModifiedDate: item.lastModifiedDate,
-                    listOrderIndex: item.listOrderIndex
+                    subtasks: removing(id: id, from: item.subtasks)
                 )
             }
             return item
@@ -466,75 +454,28 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
 
         let now = Date()
         let calendar = Calendar.autoupdatingCurrent
-        let filtered = allReminders.filter { item in
-            if let selectedLists = filter.selectedListIds, !selectedLists.contains(item.calendarId) {
-                return false
-            }
-            if !filter.selectedTags.isEmpty {
-                let itemTags = Set(item.tags)
-                if itemTags.isDisjoint(with: filter.selectedTags) {
-                    return false
-                }
-            }
-            return true
-        }
-
-        let openItems = filtered.filter { !$0.isCompleted }
-        let completedItems = filtered.filter(\.isCompleted)
-
-        var built: [ReminderSection] = []
-        switch filter.groupingMode {
-        case .schedule:
-            let today = openItems.filter { $0.isDueTodayOrOverdue(now: now, calendar: calendar) }
-            let upcoming = openItems.filter { $0.isUpcoming(now: now, calendar: calendar) }
-            let anytime = openItems.filter(\.isAnytime)
-
-            if !today.isEmpty {
-                built.append(ReminderSection(id: "today", kind: .today, title: "Today", reminders: today))
-            }
-            if !upcoming.isEmpty {
-                built.append(ReminderSection(id: "upcoming", kind: .upcoming, title: "Upcoming", reminders: upcoming))
-            }
-            if !anytime.isEmpty {
-                built.append(ReminderSection(id: "anytime", kind: .anytime, title: "Anytime", reminders: anytime))
-            }
-        case .list:
-            let disambiguator = ListDisambiguator(lists: lists)
-            for list in lists {
-                let items = openItems.filter { $0.calendarId == list.id }
-                if !items.isEmpty {
-                    built.append(ReminderSection(
-                        id: "list-\(list.id)",
-                        kind: .list(list),
-                        title: disambiguator.displayTitle(for: list),
-                        list: list,
-                        reminders: items
-                    ))
-                }
-            }
-        }
-
-        if filter.showCompleted && !completedItems.isEmpty {
-            built.append(ReminderSection(id: "completed", kind: .completed, title: "Completed", reminders: completedItems))
-        }
-
-        sections = built
-
-        let todayCount = allReminders.filter { !$0.isCompleted && $0.isDueTodayOrOverdue(now: now, calendar: calendar) }.count
-        menuBarPresentation = MenuBarPresentation(
-            count: todayCount,
-            previewText: nil,
-            icon: preferences.reminderMenuBarIcon,
-            hideIconWhenContentIsShown: preferences.hideMenuBarIconWhenContentIsShown,
-            hideCounterWhenPreviewIsShown: preferences.hideCounterWhenReminderPreviewIsShown
+        sections = ReminderSectionBuilder.buildSections(
+            reminders: allReminders,
+            lists: lists,
+            filter: filter,
+            now: now,
+            calendar: calendar
         )
+
+        menuBarPresentation = MenuBarPresentationBuilder.build(
+            reminders: allReminders,
+            selectedListIds: filter.selectedListIds,
+            displayMode: preferences.menuBarDisplayMode,
+            now: now,
+            calendar: calendar
+        ).presentation
     }
 
-    private static func makeSampleLists() -> [ListDescriptor] {
+    public static func makeSampleLists() -> [ListDescriptor] {
         [
             ListDescriptor(
                 id: "list-personal",
-                title: "Personal",
+                title: "Reminders",
                 sourceTitle: "iCloud",
                 color: RGBAColor(red: 0.0, green: 0.478, blue: 1.0),
                 isDefault: true
@@ -560,7 +501,7 @@ public final class SampleRemindersStore: RemindersStoreProtocol {
         ]
     }
 
-    private static func makeSampleReminders() -> [ReminderSnapshot] {
+    public static func makeSampleReminders() -> [ReminderSnapshot] {
         let cal = Calendar.autoupdatingCurrent
         let now = Date()
         let yesterday = cal.date(byAdding: .day, value: -1, to: cal.startOfDay(for: now))

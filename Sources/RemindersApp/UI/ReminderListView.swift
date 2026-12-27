@@ -1,12 +1,14 @@
 import RemindersCore
 import SwiftUI
 
-/// Renders grouped reminders without row dividers and without empty groups.
+/// Renders grouped reminders without row dividers, without empty groups, without section counts,
+/// and hides the section heading when only one group is visible.
+/// Content-hugs up to `maxHeight`, then scrolls smoothly and shrinks back when items go away.
 public struct ReminderListView: View {
     let sections: [ReminderSection]
     let showSectionHeaders: Bool
+    let maxHeight: CGFloat
     let store: any RemindersStoreProtocol
-    let preferences: any PreferencesStoreProtocol
     let selectedReminderId: String?
     let expandedReminderId: String?
     let copiedReminderId: String?
@@ -18,42 +20,58 @@ public struct ReminderListView: View {
     let onCloseEditor: () -> Void
     let onEditorTextFocusChanged: (Bool) -> Void
 
+    @State private var measuredContentHeight: CGFloat = 0
+
+    private static let eagerLayoutRowThreshold = 25
+
     public var body: some View {
         let nonEmptySections = sections.filter { !$0.reminders.isEmpty }
+        let shouldShowHeaders = showSectionHeaders && ReminderSectionBuilder.shouldShowHeaders(for: nonEmptySections)
         let disambiguator = ListDisambiguator(lists: store.lists)
+        let rowCount = countVisibleRows(in: nonEmptySections)
+        let useLazyStack = rowCount > Self.eagerLayoutRowThreshold
+
+        let fallbackEstimate = CGFloat(rowCount) * 29
+            + (shouldShowHeaders ? CGFloat(nonEmptySections.count) * 24 : 0)
+            + 14
+        let rawTargetHeight = useLazyStack
+            ? maxHeight
+            : (measuredContentHeight > 0 ? measuredContentHeight : fallbackEstimate)
+        let effectiveHeight = max(28, min(ceil(rawTargetHeight), maxHeight))
 
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(nonEmptySections) { section in
-                        if showSectionHeaders {
-                            sectionHeader(section)
+                Group {
+                    if useLazyStack {
+                        LazyVStack(alignment: .leading, spacing: 1) {
+                            sectionRowsContent(
+                                nonEmptySections: nonEmptySections,
+                                shouldShowHeaders: shouldShowHeaders,
+                                disambiguator: disambiguator
+                            )
                         }
-
-                        ForEach(section.reminders) { reminder in
-                            ReminderRowTreeView(
-                                reminder: reminder,
-                                depth: 0,
-                                disambiguator: disambiguator,
-                                store: store,
-                                preferences: preferences,
-                                selectedReminderId: selectedReminderId,
-                                expandedReminderId: expandedReminderId,
-                                copiedReminderId: copiedReminderId,
-                                isTransparent: isTransparent,
-                                onSelect: onSelect,
-                                onHoverChanged: onHoverChanged,
-                                onCopy: onCopy,
-                                onRequestDelete: onRequestDelete,
-                                onCloseEditor: onCloseEditor,
-                                onEditorTextFocusChanged: onEditorTextFocusChanged
+                    } else {
+                        VStack(alignment: .leading, spacing: 1) {
+                            sectionRowsContent(
+                                nonEmptySections: nonEmptySections,
+                                shouldShowHeaders: shouldShowHeaders,
+                                disambiguator: disambiguator
                             )
                         }
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.bottom, 10)
+                .padding(.top, shouldShowHeaders ? 4 : 6)
+                .padding(.bottom, 8)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { newHeight in
+                    let rounded = ceil(newHeight)
+                    if abs(measuredContentHeight - rounded) >= 0.5 {
+                        measuredContentHeight = rounded
+                    }
+                }
             }
+            .frame(height: effectiveHeight)
             .scrollIndicators(.automatic)
             .onChange(of: selectedReminderId) { _, newId in
                 if let newId {
@@ -72,23 +90,56 @@ public struct ReminderListView: View {
         }
     }
 
-    private func sectionHeader(_ section: ReminderSection) -> some View {
-        HStack(spacing: 6) {
-            Text(section.title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+    @ViewBuilder
+    private func sectionRowsContent(
+        nonEmptySections: [ReminderSection],
+        shouldShowHeaders: Bool,
+        disambiguator: ListDisambiguator
+    ) -> some View {
+        ForEach(Array(nonEmptySections.enumerated()), id: \.element.id) { sectionIndex, section in
+            if shouldShowHeaders {
+                sectionHeader(section, isFirst: sectionIndex == 0)
+            }
 
-            Text("\(section.reminders.count)")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.tertiary)
-
-            Spacer()
+            ForEach(section.reminders) { reminder in
+                ReminderRowTreeView(
+                    reminder: reminder,
+                    depth: 0,
+                    disambiguator: disambiguator,
+                    store: store,
+                    selectedReminderId: selectedReminderId,
+                    expandedReminderId: expandedReminderId,
+                    copiedReminderId: copiedReminderId,
+                    isTransparent: isTransparent,
+                    onSelect: onSelect,
+                    onHoverChanged: onHoverChanged,
+                    onCopy: onCopy,
+                    onRequestDelete: onRequestDelete,
+                    onCloseEditor: onCloseEditor,
+                    onEditorTextFocusChanged: onEditorTextFocusChanged
+                )
+            }
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 10)
-        .padding(.bottom, 3)
-        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func sectionHeader(_ section: ReminderSection, isFirst: Bool) -> some View {
+        Text(section.title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, UITheme.horizontalInset)
+            .padding(.top, isFirst ? 6 : 11)
+            .padding(.bottom, 3)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func countVisibleRows(in sections: [ReminderSection]) -> Int {
+        func count(_ item: ReminderSnapshot) -> Int {
+            1 + item.subtasks.reduce(0) { $0 + count($1) }
+        }
+        return sections.reduce(0) { total, section in
+            total + section.reminders.reduce(0) { $0 + count($1) }
+        }
     }
 }
 
@@ -98,7 +149,6 @@ private struct ReminderRowTreeView: View {
     let depth: Int
     let disambiguator: ListDisambiguator
     let store: any RemindersStoreProtocol
-    let preferences: any PreferencesStoreProtocol
     let selectedReminderId: String?
     let expandedReminderId: String?
     let copiedReminderId: String?
@@ -117,7 +167,6 @@ private struct ReminderRowTreeView: View {
             disambiguator: disambiguator,
             isSubtask: depth > 0,
             store: store,
-            preferences: preferences,
             isSelected: selectedReminderId == reminder.id,
             isExpanded: expandedReminderId == reminder.id,
             isCopied: copiedReminderId == reminder.id,
@@ -129,6 +178,7 @@ private struct ReminderRowTreeView: View {
             onCloseEditor: onCloseEditor,
             onEditorTextFocusChanged: onEditorTextFocusChanged
         )
+        .padding(.horizontal, UITheme.rowHighlightInset)
         .padding(.leading, CGFloat(min(depth, 2)) * 20)
         .id(reminder.id)
 
@@ -138,7 +188,6 @@ private struct ReminderRowTreeView: View {
                 depth: depth + 1,
                 disambiguator: disambiguator,
                 store: store,
-                preferences: preferences,
                 selectedReminderId: selectedReminderId,
                 expandedReminderId: expandedReminderId,
                 copiedReminderId: copiedReminderId,

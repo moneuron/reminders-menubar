@@ -6,14 +6,14 @@ This is a local redesigned fork of [Reminders MenuBar](https://github.com/Damasc
 
 ## Features
 
-- **Unified add & search input** — one field to add new reminders or search existing ones (`Return` adds unless a match is selected; accent-, case-, and width-insensitive search across titles, notes, lists, tags, and links).
-- **Clear schedule grouping** — **Today** (including overdue reminders), **Upcoming** (every reminder dated after today), and **Anytime** (all undated reminders), plus optional **Group by list**.
-- **Minimal list styling** — list color appears only on each reminder's circle, with tooltip and VoiceOver labels; no dividers or empty groups.
-- **Inline editing & full reminder support** — view and edit details directly in place, including lists, due dates/times, priority, flag, urgent, tags, recurrence, subtasks, notes, external links, completion, copy, and delete.
-- **Single `...` menu** — multi-list and tag filters alongside view/app controls.
-- **Natural-language input** — parse dates/times, lists, priorities (`!`, `!!`, `!!!`), flag (`!f`), urgent (`!u`), and tags (`#tag`) while typing.
-- **Menu bar customization** — counter and upcoming reminder preview, plus a new minimal monochrome template logo while preserving all 13 existing saved icon choices.
-- **Launch at Login** — handled directly via `SMAppService.mainApp`.
+- **Unified add & search input** — one slim `"New or search"` field to add new reminders or search existing ones (`Return` adds unless a match is selected; `↓`/`↑` navigates, `Space` completes, `Return` edits, `Esc` dismisses/closes; accent-, case-, and width-insensitive search across titles, notes, lists, tags, and links).
+- **Dynamic content-hugging popover** — 300 pt wide, tightly fits content with zero blank vertical space, scrolls smoothly up to 480 pt, and shrinks back down as items are completed or filtered away.
+- **Clear schedule grouping** — **Today** (including overdue reminders), **Upcoming** (every reminder dated after today), and **Anytime** (all undated reminders), plus optional **Group by list**. Group headings are hidden when only one group is visible, with no section counts or row dividers.
+- **Minimal list styling** — list color appears only on each reminder's completion circle, centered on the first line of the title, with tooltip and VoiceOver labels.
+- **Lossless completion Undo & inline editing** — brief inline Undo bar after completing a reminder restores exact prior completion state (including subtasks), while deletions keep a confirmation dialog. Click or press `Return` on a selected row to edit all reminder fields in place.
+- **Single `...` menu** — multi-list and tag filters, `Group by list`, `Show completed`, `Reload`, `Settings…`, and `Quit`.
+- **Natural-language input** — parse dates/times, lists (`@list`/`/list`), priorities (`!`, `!!`, `!!!`), flag (`!f`), urgent (`!u`), recurrence, and tags (`#tag`) with one quiet parsed summary line while typing.
+- **Streamlined Settings** — one compact tabless Settings window with `Launch at login`, `Menu bar shows` (`Icon`, `Icon + count`, `Next reminder`), and `New reminders go to`, paired with the minimal monochrome template menu bar logo.
 - **Zero external dependencies** — pure Swift 6 / SwiftPM build targeting macOS 26+.
 
 ## What Was Removed
@@ -27,6 +27,7 @@ Compared to upstream, this fork removes:
 - `KeyboardShortcuts` dependency and global open shortcut.
 - Popover resizing (`MainPopoverSizing`, resize handle, custom cursor, size preference).
 - 12/24-hour time format and first-weekday overrides (follows macOS system settings instead).
+- Multi-tab settings, icon picker, appearance overrides, custom sort/copy/preview knobs, and legacy icon assets.
 - Xcode project files, outdated docs/images, and upstream funding/lint configs.
 
 ## Building & Testing

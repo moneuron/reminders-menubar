@@ -43,42 +43,61 @@ public enum AppError: Error, Equatable, LocalizedError, Sendable {
     }
 }
 
-public struct MenuBarPresentation: Equatable, Sendable {
-    public let count: Int
-    public let previewText: String?
-    public let icon: RmbIcon
-    public let hideIconWhenContentIsShown: Bool
-    public let hideCounterWhenPreviewIsShown: Bool
+public struct ReminderCompletionState: Equatable, Sendable {
+    public let reminderId: String
+    public let wasCompleted: Bool
+
+    public init(reminderId: String, wasCompleted: Bool) {
+        self.reminderId = reminderId
+        self.wasCompleted = wasCompleted
+    }
+}
+
+public struct CompletionUndoRecord: Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let reminderId: String
+    public let title: String
+    public let didComplete: Bool
+    public let previousStates: [ReminderCompletionState]
 
     public init(
-        count: Int = 0,
-        previewText: String? = nil,
-        icon: RmbIcon = .defaultIcon,
-        hideIconWhenContentIsShown: Bool = false,
-        hideCounterWhenPreviewIsShown: Bool = false
+        id: UUID = UUID(),
+        reminderId: String,
+        title: String,
+        didComplete: Bool,
+        previousStates: [ReminderCompletionState]
     ) {
+        self.id = id
+        self.reminderId = reminderId
+        self.title = title
+        self.didComplete = didComplete
+        self.previousStates = previousStates
+    }
+}
+
+public struct MenuBarPresentation: Equatable, Sendable {
+    public let displayMode: MenuBarDisplayMode
+    public let count: Int
+    public let previewText: String?
+
+    public init(
+        displayMode: MenuBarDisplayMode = .iconAndCount,
+        count: Int = 0,
+        previewText: String? = nil
+    ) {
+        self.displayMode = displayMode
         self.count = count
         self.previewText = previewText
-        self.icon = icon
-        self.hideIconWhenContentIsShown = hideIconWhenContentIsShown
-        self.hideCounterWhenPreviewIsShown = hideCounterWhenPreviewIsShown
-    }
-
-    public var isContentVisible: Bool {
-        count > 0 || previewText != nil
-    }
-
-    public var shouldShowIcon: Bool {
-        !(hideIconWhenContentIsShown && isContentVisible)
     }
 
     public var buttonTitle: String {
-        if let previewText {
-            if !hideCounterWhenPreviewIsShown && count > 0 {
-                return "\(count) · \(previewText)"
-            }
-            return previewText
+        switch displayMode {
+        case .iconOnly:
+            return ""
+        case .iconAndCount:
+            return count > 0 ? String(count) : ""
+        case .nextReminder:
+            return previewText ?? ""
         }
-        return count > 0 ? String(count) : ""
     }
 }

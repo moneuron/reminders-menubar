@@ -11,113 +11,95 @@ struct UserPreferencesStoreTests {
         return (defaults, suiteName)
     }
 
-    @Test("Preserves all legacy UserDefaults keys, mismatched names, JSON encodings, and saved icons")
+    @Test("Fresh install uses clean streamlined defaults and respects system reduceTransparency")
     @MainActor
-    func legacyKeyBackwardCompatibility() throws {
+    func freshDefaults() {
         let (defaults, suiteName) = makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        // Pre-populate UserDefaults with exact legacy keys & encodings from existing app versions
-        defaults.set("icon-bell-2", forKey: "reminderMenuBarIcon")
-        defaults.set(["cal-1", "cal-2"], forKey: "calendarIdentifiersFilter")
-        defaults.set("cal-2", forKey: "calendarIdentifierForSaving")
-        defaults.set(["work", "urgent"], forKey: "tagsFilter")
-        defaults.set(true, forKey: "autoSuggestTodayForNewReminders")
-        defaults.set(true, forKey: "closePopoverAfterCreatingReminder")
-        defaults.set("dark", forKey: "rmbColorScheme")
-        defaults.set(false, forKey: "backgroundIsTransparent")
-        defaults.set(false, forKey: "showRemindersWithDueDateOnTop")
-        defaults.set(false, forKey: "sortRemindersByPriority")
-        defaults.set(try JSONEncoder().encode(RmbSortingOrder.oldestFirst), forKey: "reminderSortingOrder")
-        defaults.set(true, forKey: "showExternalLinksInReminderItem")
-        defaults.set(true, forKey: "showNotesInReminderItem")
-        defaults.set(false, forKey: "completionAnimationEnabled")
-        defaults.set(try JSONEncoder().encode(RmbMenuBarCounterType.due), forKey: "menuBarCounterType")
-        defaults.set(true, forKey: "filterMenuBarCountByCalendar")
-        defaults.set(true, forKey: "hideMenuBarIconWhenCounterIsShown")
-        defaults.set(true, forKey: "menuBarReminderPreviewEnabled")
-        defaults.set(
-            try JSONEncoder().encode(RmbMenuBarPreviewTimeAhead.thirtyMinutes),
-            forKey: "menuBarReminderPreviewTimeAhead"
-        )
-        defaults.set(24, forKey: "menuBarReminderPreviewMaxLength")
-        defaults.set(true, forKey: "hideCounterWhenReminderPreviewIsShown")
-        defaults.set(true, forKey: "menuBarReminderPreviewShowTodayReminders")
-        let customCopy = [CopyPropertyOption(property: .title, isEnabled: true)]
-        defaults.set(try JSONEncoder().encode(customCopy), forKey: "copyProperties")
-        defaults.set(true, forKey: "copyIncludePropertyNames")
-
-        var onChangeCount = 0
         let store = UserPreferencesStore(defaults: defaults, reduceTransparency: false)
-        store.onChange = { onChangeCount += 1 }
-
-        // Zero spurious initial onChange fires
-        #expect(onChangeCount == 0)
-
-        #expect(store.reminderMenuBarIcon == .bell2)
-        #expect(store.calendarIdentifiersFilter == ["cal-1", "cal-2"])
-        #expect(store.calendarIdentifierForSaving == "cal-2")
-        #expect(store.tagsFilter == ["work", "urgent"])
-        #expect(store.autoSuggestToday == true)
-        #expect(store.closePopoverAfterCreatingReminder == true)
-        #expect(store.rmbColorScheme == .dark)
-        #expect(store.preferTransparentBackground == false)
-        #expect(store.isTransparencyEnabled == false)
-        #expect(store.showRemindersWithDueDateOnTop == false)
-        #expect(store.sortRemindersByFlagAndPriority == false)
-        #expect(store.reminderSortingOrder == .oldestFirst)
-        #expect(store.showExternalLinksInReminderItem == true)
-        #expect(store.showNotesInReminderItem == true)
-        #expect(store.completionAnimationEnabled == false)
-        #expect(store.menuBarCounterType == .due)
-        #expect(store.filterMenuBarContentByCalendar == true)
-        #expect(store.hideMenuBarIconWhenContentIsShown == true)
-        #expect(store.menuBarReminderPreviewEnabled == true)
-        #expect(store.menuBarReminderPreviewTimeAhead == .thirtyMinutes)
-        #expect(store.menuBarReminderPreviewMaxLength == 24)
-        #expect(store.hideCounterWhenReminderPreviewIsShown == true)
-        #expect(store.menuBarReminderPreviewShowTodayReminders == true)
-        #expect(store.copyPropertyOptions.count == CopyProperty.allCases.count)
-        #expect(store.copyPropertyOptions.first == CopyPropertyOption(property: .title, isEnabled: true))
-        #expect(store.copyIncludePropertyNames == true)
-
-        // Mutating writes back to exact legacy keys and invokes onChange once per real change
-        store.reminderSortingOrder = .defaultOrder
-        store.reminderSortingOrder = .defaultOrder // identical value should NOT fire onChange
-        #expect(onChangeCount == 1)
-
-        let decodedOrder = try JSONDecoder().decode(
-            RmbSortingOrder.self,
-            from: defaults.data(forKey: "reminderSortingOrder")!
-        )
-        #expect(decodedOrder == .defaultOrder)
-    }
-
-    @Test("Fresh install defaults to minimalLogo icon and preserves all 13 legacy icon rawValues")
-    @MainActor
-    func defaultIconAndLegacyIcons() {
-        let (defaults, suiteName) = makeIsolatedDefaults()
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-
-        let store = UserPreferencesStore(defaults: defaults)
-        #expect(store.reminderMenuBarIcon == .minimalLogo)
-        #expect(store.reminderMenuBarIcon.rawValue == "icon-default")
-        #expect(store.preferTransparentBackground == true)
-        #expect(store.showRemindersWithDueDateOnTop == true)
-        #expect(store.sortRemindersByFlagAndPriority == true)
-        #expect(store.completionAnimationEnabled == true)
-        #expect(store.menuBarReminderPreviewMaxLength == 10)
+        #expect(store.menuBarDisplayMode == .iconAndCount)
+        #expect(store.calendarIdentifierForSaving == nil)
+        #expect(store.calendarIdentifiersFilter == nil)
+        #expect(store.tagsFilter == [])
         #expect(store.groupingMode == .schedule)
         #expect(store.showCompletedReminders == false)
+        #expect(store.isTransparencyEnabled == true)
 
-        let legacyRawValues = [
-            "icon-note-1", "icon-note-2", "icon-note-3", "icon-note-4", "icon-note-5",
-            "icon-bell-1", "icon-bell-2",
-            "icon-reminder-1", "icon-reminder-2", "icon-reminder-3",
-            "checklist", "circle.inset.filled", "icon-small-dot",
-        ]
-        for raw in legacyRawValues {
-            #expect(RmbIcon(rawValue: raw) != nil)
+        store.reduceTransparency = true
+        #expect(store.isTransparencyEnabled == false)
+    }
+
+    @Test("Persists streamlined keys and fires onChange only on actual changes")
+    @MainActor
+    func persistenceAndOnChange() {
+        let (defaults, suiteName) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var onChangeCount = 0
+        let store = UserPreferencesStore(defaults: defaults)
+        store.onChange = { onChangeCount += 1 }
+
+        #expect(onChangeCount == 0)
+
+        store.menuBarDisplayMode = .nextReminder
+        store.menuBarDisplayMode = .nextReminder // duplicate write should not fire onChange
+        store.calendarIdentifierForSaving = "cal-work"
+        store.calendarIdentifiersFilter = ["cal-1", "cal-2"]
+        store.tagsFilter = ["errands", "work"]
+        store.groupingMode = .list
+        store.showCompletedReminders = true
+
+        #expect(onChangeCount == 6)
+
+        // Reload in a fresh store backed by the same isolated defaults
+        let reloaded = UserPreferencesStore(defaults: defaults)
+        #expect(reloaded.menuBarDisplayMode == .nextReminder)
+        #expect(reloaded.calendarIdentifierForSaving == "cal-work")
+        #expect(reloaded.calendarIdentifiersFilter == ["cal-1", "cal-2"])
+        #expect(reloaded.tagsFilter == ["errands", "work"])
+        #expect(reloaded.groupingMode == .list)
+        #expect(reloaded.showCompletedReminders == true)
+    }
+
+    @Test("Migrates legacy menuBarCounterType and menuBarReminderPreviewEnabled into MenuBarDisplayMode")
+    @MainActor
+    func legacyMenuBarMigration() throws {
+        // 1. Legacy preview enabled -> .nextReminder
+        do {
+            let (defaults, suiteName) = makeIsolatedDefaults()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            defaults.set(true, forKey: "menuBarReminderPreviewEnabled")
+            let store = UserPreferencesStore(defaults: defaults)
+            #expect(store.menuBarDisplayMode == .nextReminder)
+        }
+
+        // 2. Legacy counter disabled -> .iconOnly
+        do {
+            let (defaults, suiteName) = makeIsolatedDefaults()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            defaults.set(try JSONEncoder().encode("disabled"), forKey: "menuBarCounterType")
+            let store = UserPreferencesStore(defaults: defaults)
+            #expect(store.menuBarDisplayMode == .iconOnly)
+        }
+
+        // 3. Legacy counter today -> .iconAndCount
+        do {
+            let (defaults, suiteName) = makeIsolatedDefaults()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            defaults.set(try JSONEncoder().encode("today"), forKey: "menuBarCounterType")
+            let store = UserPreferencesStore(defaults: defaults)
+            #expect(store.menuBarDisplayMode == .iconAndCount)
+        }
+
+        // 4. Explicit new key takes precedence over legacy keys
+        do {
+            let (defaults, suiteName) = makeIsolatedDefaults()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            defaults.set(true, forKey: "menuBarReminderPreviewEnabled")
+            defaults.set(MenuBarDisplayMode.iconOnly.rawValue, forKey: PreferencesStorageKey.menuBarDisplayMode)
+            let store = UserPreferencesStore(defaults: defaults)
+            #expect(store.menuBarDisplayMode == .iconOnly)
         }
     }
 }

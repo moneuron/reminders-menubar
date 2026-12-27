@@ -135,15 +135,39 @@ actor FakeRemindersRepository: RemindersRepositoryProtocol {
         completedCalls.append((id: reminderId, isCompleted: isCompleted, includeSubtasks: includeSubtasks))
         snapshot = RemindersFetchSnapshot(
             lists: snapshot.lists,
-            reminders: snapshot.reminders.map { item in
-                guard item.id == reminderId else { return item }
+            reminders: updateCompletion(
+                in: snapshot.reminders,
+                targetId: reminderId,
+                isCompleted: isCompleted,
+                includeSubtasks: includeSubtasks
+            ),
+            availableTags: snapshot.availableTags
+        )
+    }
+
+    private func updateCompletion(
+        in items: [ReminderSnapshot],
+        targetId: String,
+        isCompleted: Bool,
+        includeSubtasks: Bool
+    ) -> [ReminderSnapshot] {
+        items.map { item in
+            if item.id == targetId {
                 let updatedSubs = includeSubtasks
                     ? item.subtasks.map { sub in
                         ReminderSnapshot(
                             id: sub.id,
                             calendarId: sub.calendarId,
                             title: sub.title,
+                            notes: sub.notes,
                             isCompleted: isCompleted,
+                            dueDate: sub.dueDate,
+                            hasTime: sub.hasTime,
+                            priority: sub.priority,
+                            isFlagged: sub.isFlagged,
+                            isUrgent: sub.isUrgent,
+                            tags: sub.tags,
+                            recurrence: sub.recurrence,
                             parentId: sub.parentId
                         )
                     }
@@ -161,11 +185,34 @@ actor FakeRemindersRepository: RemindersRepositoryProtocol {
                     isUrgent: item.isUrgent,
                     tags: item.tags,
                     recurrence: item.recurrence,
+                    parentId: item.parentId,
                     subtasks: updatedSubs
                 )
-            },
-            availableTags: snapshot.availableTags
-        )
+            }
+            guard !item.subtasks.isEmpty else { return item }
+            let updatedSubs = updateCompletion(
+                in: item.subtasks,
+                targetId: targetId,
+                isCompleted: isCompleted,
+                includeSubtasks: includeSubtasks
+            )
+            return ReminderSnapshot(
+                id: item.id,
+                calendarId: item.calendarId,
+                title: item.title,
+                notes: item.notes,
+                isCompleted: item.isCompleted,
+                dueDate: item.dueDate,
+                hasTime: item.hasTime,
+                priority: item.priority,
+                isFlagged: item.isFlagged,
+                isUrgent: item.isUrgent,
+                tags: item.tags,
+                recurrence: item.recurrence,
+                parentId: item.parentId,
+                subtasks: updatedSubs
+            )
+        }
     }
 
     func deleteReminder(id: String) async throws {

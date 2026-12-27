@@ -2,9 +2,8 @@ import AppKit
 import RemindersCore
 import SwiftUI
 
-/// Root SwiftUI view for the redesigned Reminders MenuBar popover.
-/// Zero EventKit or RemindersService coupling — binds purely to `RemindersStoreProtocol`
-/// and `PreferencesStoreProtocol` with pluggable `UnifiedInputHandler`.
+/// Root SwiftUI view for the Reminders MenuBar popover.
+/// Dynamically sizes its height tightly to content (up to 480 pt, shrinking cleanly when items go away).
 public struct PopoverRootView: View {
     public let store: any RemindersStoreProtocol
     public let preferences: any PreferencesStoreProtocol
@@ -13,6 +12,7 @@ public struct PopoverRootView: View {
     public let onClosePopover: () -> Void
     public let onQuit: () -> Void
     public let onCopyTargetChanged: ((String?, Bool, Bool) -> Void)?
+    public let onPreferredHeightChange: ((CGFloat) -> Void)?
 
     @State private var rawText = ""
     @State private var cursorUTF16 = 0
@@ -28,6 +28,7 @@ public struct PopoverRootView: View {
     @State private var autocompleteDismissed = false
 
     @State private var showingOverflowMenu = false
+    @State private var isOverflowHovered = false
     @State private var copiedReminderId: String?
     @State private var copiedDismissTask: Task<Void, Never>?
     @State private var pendingDeleteReminder: ReminderSnapshot?
@@ -35,14 +36,20 @@ public struct PopoverRootView: View {
     @State private var inputHasTextSelection = false
     @State private var isInlineEditorTextFocused = false
 
+    @State private var topChromeHeight: CGFloat = 40
+    @State private var bottomChromeHeight: CGFloat = 0
+
     public init(
         store: any RemindersStoreProtocol,
         preferences: any PreferencesStoreProtocol,
-        inputHandler: UnifiedInputHandler = .sampleDefault,
+        inputHandler: UnifiedInputHandler = .live(),
+        initialInputText: String = "",
+        initialExpandedReminderId: String? = nil,
         onOpenSettings: @escaping () -> Void = {},
         onClosePopover: @escaping () -> Void = {},
         onQuit: @escaping () -> Void = { NSApp.terminate(nil) },
-        onCopyTargetChanged: ((String?, Bool, Bool) -> Void)? = nil
+        onCopyTargetChanged: ((String?, Bool, Bool) -> Void)? = nil,
+        onPreferredHeightChange: ((CGFloat) -> Void)? = nil
     ) {
         self.store = store
         self.preferences = preferences
@@ -51,6 +58,10 @@ public struct PopoverRootView: View {
         self.onClosePopover = onClosePopover
         self.onQuit = onQuit
         self.onCopyTargetChanged = onCopyTargetChanged
+        self.onPreferredHeightChange = onPreferredHeightChange
+        _rawText = State(initialValue: initialInputText)
+        _cursorUTF16 = State(initialValue: (initialInputText as NSString).length)
+        _expandedReminderId = State(initialValue: initialExpandedReminderId)
     }
 
     public var body: some View {
@@ -63,8 +74,7 @@ public struct PopoverRootView: View {
             rawText,
             lists,
             knownTags,
-            defaultListId,
-            preferences.autoSuggestToday
+            defaultListId
         )
         let suggestions = autocompleteDismissed
             ? []
@@ -76,34 +86,84 @@ public struct PopoverRootView: View {
         let visibleIds = isSearching
             ? searchMatches.map(\.id)
             : flattenVisibleIds(from: store.sections)
+        let maxListHeight = max(80, UITheme.popoverMaxHeight - topChromeHeight - bottomChromeHeight)
 
         VStack(spacing: 0) {
-            if store.authorizationStatus == .authorized {
-                topBar(
-                    parsedDraft: parsedDraft,
-                    lists: lists,
-                    defaultListId: defaultListId,
-                    suggestions: suggestions,
-                    visibleIds: visibleIds,
-                    isTransparent: isTransparent
-                )
-            }
+            VStack(spacing: 0) {
+                if store.authorizationStatus == .authorized {
+                    UnifiedInputFieldView(
+                        text: $rawText,
+                        highlightedSpans: parsedDraft.highlightSpans,
+                        parsedDraft: parsedDraft,
+                        lists: lists,
+                        defaultListId: defaultListId,
+                        hasSelectedMatch: selectedMatchId != nil,
+                        isTransparent: isTransparent,
+                        programmaticRevision: programmaticRevision,
+                        programmaticCursorUTF16: programmaticCursorUTF16,
+                        focusTrigger: focusTrigger,
+                        selectAllOnFocus: selectAllOnFocus,
+                        autocompleteSuggestions: suggestions,
+                        selectedAutocompleteIndex: selectedAutocompleteIndex,
+                        onCursorChange: { cursorUTF16 = $0 },
+                        onKeyCommand: { key in
+                            handleInputKey(
+                                key,
+                                parsedDraft: parsedDraft,
+                                defaultListId: defaultListId,
+                                suggestions: suggestions,
+                                visibleIds: visibleIds
+                            )
+                        },
+                        onSelectAutocomplete: { index in
+                            acceptAutocomplete(at: index, suggestions: suggestions)
+                        },
+                        onClearText: { clearInput() },
+                        onHasTextSelectionChange: { inputHasTextSelection = $0 },
+                        onFocusChange: { _ in }
+                    ) {
+                        overflowMenuButton
+                    }
+                }
 
-            if let error = store.lastError {
-                errorBanner(error)
+                if let error = store.lastError {
+                    errorBanner(error)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                let rounded = ceil(height)
+                if abs(topChromeHeight - rounded) >= 0.5 {
+                    topChromeHeight = rounded
+                }
             }
 
             mainBody(
                 isSearching: isSearching,
                 searchMatches: searchMatches,
                 parsedDraft: parsedDraft,
+                maxListHeight: maxListHeight,
                 isTransparent: isTransparent
             )
+
+            Group {
+                if let undoRecord = store.pendingCompletionUndo {
+                    completionUndoBar(undoRecord)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                let rounded = ceil(height)
+                if abs(bottomChromeHeight - rounded) >= 0.5 {
+                    bottomChromeHeight = rounded
+                }
+            }
         }
-        .frame(width: UITheme.popoverWidth, height: UITheme.popoverHeight)
+        .frame(width: UITheme.popoverWidth)
         .background(UITheme.popoverBackground(isTransparent: isTransparent))
-        .preferredColorScheme(preferences.rmbColorScheme.swiftUIColorScheme)
-        .background(keyboardShortcutsLayer(visibleIds: visibleIds))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { totalHeight in
+            let clamped = ceil(min(max(totalHeight, UITheme.popoverMinHeight), UITheme.popoverMaxHeight))
+            onPreferredHeightChange?(clamped)
+        }
+        .background(keyboardShortcutsLayer)
         .onAppear {
             focusInput(selectAll: false)
             notifyCopyContext()
@@ -113,6 +173,15 @@ public struct PopoverRootView: View {
             autocompleteDismissed = false
             selectedAutocompleteIndex = nil
             notifyCopyContext()
+        }
+        .onChange(of: visibleIds) { _, updatedIds in
+            if let current = selectedMatchId, !updatedIds.contains(current) {
+                selectedMatchId = nil
+            }
+            if let expanded = expandedReminderId, !updatedIds.contains(expanded) {
+                expandedReminderId = nil
+                isInlineEditorTextFocused = false
+            }
         }
         .onChange(of: selectedMatchId) { _, _ in notifyCopyContext() }
         .onChange(of: expandedReminderId) { _, _ in notifyCopyContext() }
@@ -148,84 +217,34 @@ public struct PopoverRootView: View {
         }
     }
 
-    // MARK: - Top Bar (Unified Input + Single "..." Menu)
+    // MARK: - Borderless "..." Overflow Button (Inside Top Input Row)
 
-    private func topBar(
-        parsedDraft: UIParsedDraft,
-        lists: [ListDescriptor],
-        defaultListId: String?,
-        suggestions: [UIAutocompleteSuggestion],
-        visibleIds: [String],
-        isTransparent: Bool
-    ) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            UnifiedInputFieldView(
-                text: $rawText,
-                highlightedSpans: parsedDraft.highlightSpans,
-                parsedDraft: parsedDraft,
-                lists: lists,
-                defaultListId: defaultListId,
-                hasSelectedMatch: selectedMatchId != nil,
-                isTransparent: isTransparent,
-                programmaticRevision: programmaticRevision,
-                programmaticCursorUTF16: programmaticCursorUTF16,
-                focusTrigger: focusTrigger,
-                selectAllOnFocus: selectAllOnFocus,
-                autocompleteSuggestions: suggestions,
-                selectedAutocompleteIndex: selectedAutocompleteIndex,
-                onCursorChange: { cursorUTF16 = $0 },
-                onKeyCommand: { key in
-                    handleInputKey(
-                        key,
-                        parsedDraft: parsedDraft,
-                        defaultListId: defaultListId,
-                        suggestions: suggestions,
-                        visibleIds: visibleIds
-                    )
-                },
-                onSelectAutocomplete: { index in
-                    acceptAutocomplete(at: index, suggestions: suggestions)
-                },
-                onClearText: { clearInput() },
-                onHasTextSelectionChange: { inputHasTextSelection = $0 },
-                onFocusChange: { _ in }
-            )
-
-            overflowMenuButton(isTransparent: isTransparent)
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-    }
-
-    private func overflowMenuButton(isTransparent: Bool) -> some View {
+    private var overflowMenuButton: some View {
         let hasActiveFilters = store.filter.selectedListIds != nil || !store.filter.selectedTags.isEmpty
         return Button {
             showingOverflowMenu.toggle()
         } label: {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(showingOverflowMenu ? Color.accentColor : Color.secondary)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(showingOverflowMenu ? UITheme.selectedRowBackground() : UITheme.inputBackground(isTransparent: isTransparent))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(
+                        showingOverflowMenu
+                            ? AnyShapeStyle(Color.accentColor)
+                            : (isOverflowHovered ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                    )
+                    .frame(width: 22, height: 18)
+                    .contentShape(Rectangle())
 
                 if hasActiveFilters {
                     Circle()
                         .fill(Color.accentColor)
-                        .frame(width: 6, height: 6)
-                        .offset(x: -4, y: 4)
+                        .frame(width: 5, height: 5)
+                        .offset(x: 0, y: 1)
                 }
             }
         }
         .buttonStyle(.plain)
+        .onHover { isOverflowHovered = $0 }
         .help("Filter & Menu (⌘.)")
         .accessibilityLabel(hasActiveFilters ? "Options and filters (active)" : "Options and filters")
         .popover(isPresented: $showingOverflowMenu, arrowEdge: .bottom) {
@@ -253,6 +272,7 @@ public struct PopoverRootView: View {
         isSearching: Bool,
         searchMatches: [ReminderSnapshot],
         parsedDraft: UIParsedDraft,
+        maxListHeight: CGFloat,
         isTransparent: Bool
     ) -> some View {
         switch store.authorizationStatus {
@@ -280,8 +300,8 @@ public struct PopoverRootView: View {
                             )
                         ],
                         showSectionHeaders: false,
+                        maxHeight: maxListHeight,
                         store: store,
-                        preferences: preferences,
                         selectedReminderId: selectedMatchId,
                         expandedReminderId: expandedReminderId,
                         copiedReminderId: copiedReminderId,
@@ -290,11 +310,7 @@ public struct PopoverRootView: View {
                         onHoverChanged: { id, hovering in updateHover(id: id, hovering: hovering) },
                         onCopy: { copyReminder($0) },
                         onRequestDelete: { pendingDeleteReminder = $0 },
-                        onCloseEditor: {
-                            expandedReminderId = nil
-                            isInlineEditorTextFocused = false
-                            focusInput(selectAll: false)
-                        },
+                        onCloseEditor: { closeInlineEditor() },
                         onEditorTextFocusChanged: { isInlineEditorTextFocused = $0 }
                     )
                 }
@@ -304,8 +320,8 @@ public struct PopoverRootView: View {
                 ReminderListView(
                     sections: store.sections,
                     showSectionHeaders: true,
+                    maxHeight: maxListHeight,
                     store: store,
-                    preferences: preferences,
                     selectedReminderId: selectedMatchId,
                     expandedReminderId: expandedReminderId,
                     copiedReminderId: copiedReminderId,
@@ -314,11 +330,7 @@ public struct PopoverRootView: View {
                     onHoverChanged: { id, hovering in updateHover(id: id, hovering: hovering) },
                     onCopy: { copyReminder($0) },
                     onRequestDelete: { pendingDeleteReminder = $0 },
-                    onCloseEditor: {
-                        expandedReminderId = nil
-                        isInlineEditorTextFocused = false
-                        focusInput(selectAll: false)
-                    },
+                    onCloseEditor: { closeInlineEditor() },
                     onEditorTextFocusChanged: { isInlineEditorTextFocused = $0 }
                 )
             }
@@ -326,35 +338,28 @@ public struct PopoverRootView: View {
     }
 
     private func emptySearchView(parsedDraft: UIParsedDraft) -> some View {
-        VStack(spacing: 8) {
-            Spacer()
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 22, weight: .light))
-                .foregroundStyle(.tertiary)
+        VStack(spacing: 4) {
             Text("No matching reminders")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
             if parsedDraft.canCreate {
                 Text("Press Return to add \"\(parsedDraft.cleanTitle)\"")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, UITheme.horizontalInset)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
     }
 
     private var emptyFilteredStateView: some View {
         let isFiltered = store.filter.selectedListIds != nil || !store.filter.selectedTags.isEmpty
-        return VStack(spacing: 8) {
-            Spacer()
-            Image(systemName: isFiltered ? "line.3.horizontal.decrease.circle" : "checkmark.circle")
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(.tertiary)
+        return VStack(spacing: 6) {
             Text(isFiltered ? "No reminders match your filters" : "All clear")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
             if isFiltered {
                 Button("Show All Lists & Tags") {
@@ -362,21 +367,46 @@ public struct PopoverRootView: View {
                     store.clearTagFilters()
                 }
                 .buttonStyle(.link)
-                .font(.system(size: 12))
-            } else {
-                Text("Type above and press Return to add a reminder.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.tertiary)
+                .font(.system(size: 11.5))
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, UITheme.horizontalInset)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func completionUndoBar(_ record: CompletionUndoRecord) -> some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(UITheme.hairlineSeparator())
+                .frame(height: 0.5)
+                .padding(.horizontal, UITheme.horizontalInset)
+
+            HStack(spacing: 8) {
+                Text(record.didComplete ? "Completed \"\(record.title)\"" : "Restored \"\(record.title)\"")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                Spacer(minLength: 4)
+
+                Button("Undo") {
+                    Task { await store.undoLastCompletion() }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+            }
+            .padding(.horizontal, UITheme.horizontalInset)
+            .padding(.vertical, 8)
+        }
     }
 
     private func errorBanner(_ error: AppError) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.orange)
             Text(error.localizedDescription)
                 .font(.system(size: 11))
@@ -386,7 +416,7 @@ public struct PopoverRootView: View {
                 store.dismissError()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -394,14 +424,14 @@ public struct PopoverRootView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color.orange.opacity(0.12))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 6)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.orange.opacity(0.12)))
+        .padding(.horizontal, UITheme.horizontalInset)
+        .padding(.top, 6)
     }
 
-    // MARK: - Keyboard Shortcuts Layer (In-app only, zero global shortcut)
+    // MARK: - Keyboard Shortcuts Layer (In-app only)
 
-    private func keyboardShortcutsLayer(visibleIds: [String]) -> some View {
+    private var keyboardShortcutsLayer: some View {
         ZStack {
             Button("") { focusInput(selectAll: false) }
                 .keyboardShortcut("n", modifiers: .command)
@@ -480,6 +510,18 @@ public struct PopoverRootView: View {
             acceptAutocomplete(at: selectedAutocompleteIndex ?? 0, suggestions: suggestions)
             return true
 
+        case .space:
+            guard suggestions.isEmpty,
+                  expandedReminderId == nil,
+                  let selectedId = selectedMatchId,
+                  let snapshot = findSnapshot(id: selectedId, in: store.allReminders) else {
+                return false
+            }
+            Task {
+                await store.toggleComplete(reminderId: snapshot.id, includeSubtasks: !snapshot.subtasks.isEmpty)
+            }
+            return true
+
         case .returnKey:
             if !suggestions.isEmpty {
                 acceptAutocomplete(at: selectedAutocompleteIndex ?? 0, suggestions: suggestions)
@@ -495,9 +537,6 @@ public struct PopoverRootView: View {
                 clearInput()
                 Task {
                     await store.createReminder(draft)
-                    if preferences.closePopoverAfterCreatingReminder {
-                        onClosePopover()
-                    }
                 }
                 return true
             }
@@ -510,10 +549,7 @@ public struct PopoverRootView: View {
                 return true
             }
             if expandedReminderId != nil {
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    expandedReminderId = nil
-                }
-                isInlineEditorTextFocused = false
+                closeInlineEditor()
                 return true
             }
             if selectedMatchId != nil {
@@ -561,6 +597,14 @@ public struct PopoverRootView: View {
     private func focusInput(selectAll: Bool) {
         selectAllOnFocus = selectAll
         focusTrigger = UUID()
+    }
+
+    private func closeInlineEditor() {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            expandedReminderId = nil
+        }
+        isInlineEditorTextFocused = false
+        focusInput(selectAll: false)
     }
 
     // MARK: - Selection, Copy & Delete Actions
@@ -673,25 +717,23 @@ private struct AuthorizationRequiredView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Spacer()
             Image(systemName: "checklist")
-                .font(.system(size: 28, weight: .light))
+                .font(.system(size: 24, weight: .light))
                 .foregroundStyle(.secondary)
 
             Text("Reminders Access Required")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13.5, weight: .semibold))
 
             Text("Allow Reminders MenuBar to access your Reminders to view and edit tasks.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
 
             if status == .notDetermined {
                 Button("Allow Access", action: onRequestAccess)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    .padding(.top, 4)
+                    .padding(.top, 2)
             } else {
                 Button("Open Privacy Settings") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders") {
@@ -700,38 +742,35 @@ private struct AuthorizationRequiredView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity)
     }
 }
 
 private struct EmptyListsView: View {
     var body: some View {
         VStack(spacing: 8) {
-            Spacer()
-            Image(systemName: "tray")
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(.tertiary)
             Text("No Reminder Lists")
                 .font(.system(size: 13, weight: .medium))
             Text("Create a list in Apple Reminders to get started.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
             if let url = URL(string: "x-apple-reminderkit://") {
                 Button("Open Apple Reminders") {
                     NSWorkspace.shared.open(url)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
     }
 }

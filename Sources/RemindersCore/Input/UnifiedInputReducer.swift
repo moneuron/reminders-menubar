@@ -6,12 +6,14 @@ public enum UnifiedInputKey: Sendable, Equatable {
     case arrowDown
     case arrowUp
     case tab
+    case space
 }
 
 public enum UnifiedInputEffect: Sendable, Equatable {
     case none
     case createReminder(ReminderDraft)
     case openReminder(id: String)
+    case toggleComplete(id: String)
     case acceptAutocomplete(newText: String, cursorIndex: String.Index)
     case closeInlineEditor
     case closePopover
@@ -110,6 +112,8 @@ public struct UnifiedInputReducer: Sendable {
                 state.autocompleteSuggestions = []
                 state.selectedAutocompleteIndex = nil
                 return .none
+            case .space:
+                return .none
             }
         }
 
@@ -168,6 +172,12 @@ public struct UnifiedInputReducer: Sendable {
                 return .clearInputText
             }
             return .closePopover
+
+        case .space:
+            guard !state.isInlineEditorOpen, let selectedId = state.selectedMatchId else {
+                return .none
+            }
+            return .toggleComplete(id: selectedId)
 
         case .tab:
             return .none

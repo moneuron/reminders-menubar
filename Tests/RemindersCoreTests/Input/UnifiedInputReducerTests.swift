@@ -19,8 +19,7 @@ struct UnifiedInputReducerTests {
                 ListDescriptor(id: "list-work-ex", title: "Work", sourceTitle: "Exchange"),
             ],
             knownTags: [ReminderTag("errands"), ReminderTag("email")],
-            defaultListId: "list-default",
-            autoSuggestToday: false
+            defaultListId: "list-default"
         )
     }
 
@@ -199,7 +198,7 @@ struct UnifiedInputReducerTests {
         UnifiedInputReducer.textDidChange(state: &state, newText: "nihon", cursor: nil, parser: parser, context: context)
 
         #expect(state.autocompleteSuggestions.isEmpty)
-        for key in [UnifiedInputKey.returnKey, .escape, .arrowDown, .arrowUp, .tab] {
+        for key in [UnifiedInputKey.returnKey, .escape, .arrowDown, .arrowUp, .tab, .space] {
             let effect = UnifiedInputReducer.handleKey(
                 state: &state,
                 key: key,
@@ -210,6 +209,46 @@ struct UnifiedInputReducerTests {
         }
         #expect(state.rawText == "nihon")
         #expect(state.selectedMatchId == nil)
+    }
+
+    @Test("Space completes selected match only when inline editor and autocomplete are closed")
+    func spaceCompletesSelectedMatchOnly() {
+        var state = UnifiedInputState()
+
+        // No row selected -> Space is a no-op (types normally in input)
+        let noSelectionEffect = UnifiedInputReducer.handleKey(
+            state: &state,
+            key: .space,
+            visibleMatchIds: ["r1", "r2"],
+            fallbackCalendarId: "list-default"
+        )
+        #expect(noSelectionEffect == .none)
+
+        // Arrow down selects r1 -> Space emits .toggleComplete(id: "r1")
+        _ = UnifiedInputReducer.handleKey(
+            state: &state,
+            key: .arrowDown,
+            visibleMatchIds: ["r1", "r2"],
+            fallbackCalendarId: "list-default"
+        )
+        #expect(state.selectedMatchId == "r1")
+        let completeEffect = UnifiedInputReducer.handleKey(
+            state: &state,
+            key: .space,
+            visibleMatchIds: ["r1", "r2"],
+            fallbackCalendarId: "list-default"
+        )
+        #expect(completeEffect == .toggleComplete(id: "r1"))
+
+        // While inline editor is open -> Space is a no-op (types normally in editor)
+        state.isInlineEditorOpen = true
+        let editorOpenEffect = UnifiedInputReducer.handleKey(
+            state: &state,
+            key: .space,
+            visibleMatchIds: ["r1", "r2"],
+            fallbackCalendarId: "list-default"
+        )
+        #expect(editorOpenEffect == .none)
     }
 
     @Test("visibleMatchesDidChange clears selection if selected ID disappears")

@@ -2,40 +2,8 @@ import Foundation
 
 public struct MenuBarPresentationBuilder: Sendable {
     public static let nowGracePeriod: TimeInterval = 5 * 60
-
-    public struct Configuration: Equatable, Sendable {
-        public var icon: RmbIcon
-        public var counterType: RmbMenuBarCounterType
-        public var filterByCalendar: Bool
-        public var hideIconWhenContentIsShown: Bool
-        public var previewEnabled: Bool
-        public var previewTimeAhead: RmbMenuBarPreviewTimeAhead
-        public var previewMaxLength: Int
-        public var hideCounterWhenPreviewIsShown: Bool
-        public var previewShowTodayReminders: Bool
-
-        public init(
-            icon: RmbIcon = .defaultIcon,
-            counterType: RmbMenuBarCounterType = .today,
-            filterByCalendar: Bool = false,
-            hideIconWhenContentIsShown: Bool = false,
-            previewEnabled: Bool = false,
-            previewTimeAhead: RmbMenuBarPreviewTimeAhead = .fifteenMinutes,
-            previewMaxLength: Int = 10,
-            hideCounterWhenPreviewIsShown: Bool = false,
-            previewShowTodayReminders: Bool = false
-        ) {
-            self.icon = icon
-            self.counterType = counterType
-            self.filterByCalendar = filterByCalendar
-            self.hideIconWhenContentIsShown = hideIconWhenContentIsShown
-            self.previewEnabled = previewEnabled
-            self.previewTimeAhead = previewTimeAhead
-            self.previewMaxLength = previewMaxLength
-            self.hideCounterWhenPreviewIsShown = hideCounterWhenPreviewIsShown
-            self.previewShowTodayReminders = previewShowTodayReminders
-        }
-    }
+    public static let previewLookahead: TimeInterval = 24 * 60 * 60
+    public static let previewMaxLength: Int = 22
 
     public struct Result: Equatable, Sendable {
         public let presentation: MenuBarPresentation
@@ -45,63 +13,45 @@ public struct MenuBarPresentationBuilder: Sendable {
     public static func build(
         reminders: [ReminderSnapshot],
         selectedListIds: Set<String>?,
-        configuration: Configuration,
+        displayMode: MenuBarDisplayMode,
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> Result {
         let incomplete = flattenIncomplete(reminders).filter { reminder in
-            guard configuration.filterByCalendar, let selectedListIds else {
+            guard let selectedListIds else {
                 return true
             }
             return selectedListIds.contains(reminder.calendarId)
         }
 
-        let count: Int
-        switch configuration.counterType {
-        case .due:
-            count = incomplete.count(where: { $0.isOverdue(now: now, calendar: calendar) })
-        case .today:
-            count = incomplete.count(where: { $0.isDueTodayOrOverdue(now: now, calendar: calendar) })
-        case .allReminders:
-            count = incomplete.count
-        case .disabled:
-            count = 0
-        }
+        switch displayMode {
+        case .iconOnly:
+            return Result(
+                presentation: MenuBarPresentation(displayMode: .iconOnly, count: 0, previewText: nil),
+                nextTransitionDate: nil
+            )
 
-        let previewText: String?
-        let nextTransitionDate: Date?
-        if configuration.previewEnabled {
-            previewText = computePreviewText(
-                from: incomplete,
-                configuration: configuration,
-                now: now,
-                calendar: calendar
+        case .iconAndCount:
+            let count = incomplete.count(where: { $0.isDueTodayOrOverdue(now: now, calendar: calendar) })
+            let nextMidnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+            return Result(
+                presentation: MenuBarPresentation(displayMode: .iconAndCount, count: count, previewText: nil),
+                nextTransitionDate: nextMidnight
             )
-            nextTransitionDate = computeNextTransitionDate(
-                from: incomplete,
-                configuration: configuration,
-                now: now,
-                calendar: calendar
-            )
-        } else {
-            previewText = nil
-            nextTransitionDate = computeCountTransitionDate(
-                from: incomplete,
-                counterType: configuration.counterType,
-                now: now,
-                calendar: calendar
+
+        case .nextReminder:
+            let count = incomplete.count(where: { $0.isDueTodayOrOverdue(now: now, calendar: calendar) })
+            let previewText = computePreviewText(from: incomplete, now: now, calendar: calendar)
+            let nextTransitionDate = computeNextTransitionDate(from: incomplete, now: now, calendar: calendar)
+            return Result(
+                presentation: MenuBarPresentation(
+                    displayMode: .nextReminder,
+                    count: count,
+                    previewText: previewText
+                ),
+                nextTransitionDate: nextTransitionDate
             )
         }
-
-        let presentation = MenuBarPresentation(
-            count: count,
-            previewText: previewText,
-            icon: configuration.icon,
-            hideIconWhenContentIsShown: configuration.hideIconWhenContentIsShown,
-            hideCounterWhenPreviewIsShown: configuration.hideCounterWhenPreviewIsShown
-        )
-
-        return Result(presentation: presentation, nextTransitionDate: nextTransitionDate)
     }
 
     private static func flattenIncomplete(_ reminders: [ReminderSnapshot]) -> [ReminderSnapshot] {
@@ -124,26 +74,17 @@ public struct MenuBarPresentationBuilder: Sendable {
 
     private static func computePreviewText(
         from reminders: [ReminderSnapshot],
-        configuration: Configuration,
         now: Date,
         calendar: Calendar
     ) -> String? {
-        let candidate = findNearestTimedCandidate(
-            in: reminders,
-            timeAhead: configuration.previewTimeAhead.timeInterval,
-            now: now
-        ) ?? findTodayUntimedCandidate(
-            in: reminders,
-            enabled: configuration.previewShowTodayReminders,
-            now: now,
-            calendar: calendar
-        )
+        let candidate = findNearestTimedCandidate(in: reminders, now: now)
+            ?? findTodayUntimedCandidate(in: reminders, now: now, calendar: calendar)
 
         guard let candidate, let dueDate = candidate.dueDate else {
             return nil
         }
 
-        let title = truncateTitle(candidate.title, maxLength: configuration.previewMaxLength)
+        let title = truncateTitle(candidate.title, maxLength: previewMaxLength)
         let prefix: String
         if !candidate.hasTime {
             prefix = "Today"
@@ -160,7 +101,6 @@ public struct MenuBarPresentationBuilder: Sendable {
 
     private static func findNearestTimedCandidate(
         in reminders: [ReminderSnapshot],
-        timeAhead: TimeInterval,
         now: Date
     ) -> ReminderSnapshot? {
         var bestFuture: (ReminderSnapshot, Date)?
@@ -170,7 +110,7 @@ public struct MenuBarPresentationBuilder: Sendable {
             guard reminder.hasTime, let dueDate = reminder.dueDate else { continue }
             let timeUntilDue = dueDate.timeIntervalSince(now)
             if timeUntilDue >= 0 {
-                guard timeUntilDue <= timeAhead else { continue }
+                guard timeUntilDue <= previewLookahead else { continue }
                 if dueDate < (bestFuture?.1 ?? .distantFuture) {
                     bestFuture = (reminder, dueDate)
                 }
@@ -187,12 +127,10 @@ public struct MenuBarPresentationBuilder: Sendable {
 
     private static func findTodayUntimedCandidate(
         in reminders: [ReminderSnapshot],
-        enabled: Bool,
         now: Date,
         calendar: Calendar
     ) -> ReminderSnapshot? {
-        guard enabled else { return nil }
-        return reminders.first { reminder in
+        reminders.first { reminder in
             guard !reminder.hasTime, let dueDate = reminder.dueDate else { return false }
             return calendar.isDate(dueDate, inSameDayAs: now)
         }
@@ -218,19 +156,17 @@ public struct MenuBarPresentationBuilder: Sendable {
 
     private static func computeNextTransitionDate(
         from reminders: [ReminderSnapshot],
-        configuration: Configuration,
         now: Date,
         calendar: Calendar
     ) -> Date? {
         var candidates: [Date] = []
-        let timeAhead = configuration.previewTimeAhead.timeInterval
 
         for reminder in reminders {
             guard reminder.hasTime, let dueDate = reminder.dueDate else { continue }
             let timeUntilDue = dueDate.timeIntervalSince(now)
 
-            let windowEntry = dueDate.addingTimeInterval(-timeAhead)
-            if timeAhead > 0 && windowEntry > now {
+            let windowEntry = dueDate.addingTimeInterval(-previewLookahead)
+            if windowEntry > now {
                 candidates.append(windowEntry)
             }
             if timeUntilDue > 0 {
@@ -240,9 +176,15 @@ public struct MenuBarPresentationBuilder: Sendable {
             if graceExit > now {
                 candidates.append(graceExit)
             }
-            if timeUntilDue > 0 && timeUntilDue <= timeAhead {
+            if timeUntilDue > 0 && timeUntilDue <= previewLookahead {
                 let totalMinutes = Int(ceil(timeUntilDue / 60))
-                let nextLabelMinutes = totalMinutes - 1
+                let nextLabelMinutes: Int
+                if totalMinutes < 60 {
+                    nextLabelMinutes = totalMinutes - 1
+                } else {
+                    let hours = totalMinutes / 60
+                    nextLabelMinutes = hours * 60 - 1
+                }
                 let nextTick = dueDate.addingTimeInterval(Double(-nextLabelMinutes) * 60)
                 if nextTick > now {
                     candidates.append(nextTick)
@@ -250,40 +192,11 @@ public struct MenuBarPresentationBuilder: Sendable {
             }
         }
 
-        if let countDate = computeCountTransitionDate(
-            from: reminders,
-            counterType: configuration.counterType,
-            now: now,
-            calendar: calendar
-        ) {
-            candidates.append(countDate)
+        if let nextMidnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
+           nextMidnight > now {
+            candidates.append(nextMidnight)
         }
 
         return candidates.filter { $0 > now }.min()
-    }
-
-    private static func computeCountTransitionDate(
-        from reminders: [ReminderSnapshot],
-        counterType: RmbMenuBarCounterType,
-        now: Date,
-        calendar: Calendar
-    ) -> Date? {
-        switch counterType {
-        case .due:
-            return reminders
-                .compactMap { reminder -> Date? in
-                    guard let dueDate = reminder.dueDate else { return nil }
-                    if reminder.hasTime {
-                        return dueDate > now ? dueDate : nil
-                    }
-                    let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: dueDate))
-                    return (nextDay ?? .distantPast) > now ? nextDay : nil
-                }
-                .min()
-        case .today:
-            return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
-        case .allReminders, .disabled:
-            return nil
-        }
     }
 }

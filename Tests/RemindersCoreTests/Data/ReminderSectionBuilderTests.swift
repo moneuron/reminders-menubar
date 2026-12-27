@@ -77,7 +77,6 @@ struct ReminderSectionBuilderTests {
         let sections = ReminderSectionBuilder.buildSections(
             reminders: [farFuture, anytime, todayUntimed, overdueTimed, tomorrow, overdueUntimed],
             lists: [list],
-            options: ReminderSectionBuilder.Options(),
             now: now,
             calendar: fixedCalendar
         )
@@ -86,24 +85,48 @@ struct ReminderSectionBuilderTests {
         #expect(sections[0].reminders.map(\.id) == ["overdue-day", "today-untimed", "overdue-time"])
         #expect(sections[1].reminders.map(\.id) == ["tomorrow", "next-year"])
         #expect(sections[2].reminders.map(\.id) == ["anytime"])
+        #expect(ReminderSectionBuilder.shouldShowHeaders(for: sections) == true)
     }
 
-    @Test("Empty schedule groups are omitted")
-    func omitsEmptyGroups() {
+    @Test("Single-group header hiding: hides group heading when 0 or 1 non-empty groups exist")
+    func singleGroupHeaderHiding() {
         let now = date(year: 2026, month: 6, day: 15, hour: 12)
         let list = ListDescriptor(id: "list-1", title: "Work")
         let anytimeOnly = ReminderSnapshot(id: "a1", calendarId: "list-1", title: "Read book")
+        let todayOnly = ReminderSnapshot(
+            id: "t1",
+            calendarId: "list-1",
+            title: "Call Alex",
+            dueDate: date(year: 2026, month: 6, day: 15)
+        )
 
-        let sections = ReminderSectionBuilder.buildSections(
-            reminders: [anytimeOnly],
+        let emptySections = ReminderSectionBuilder.buildSections(
+            reminders: [],
             lists: [list],
-            options: ReminderSectionBuilder.Options(),
             now: now,
             calendar: fixedCalendar
         )
+        #expect(emptySections.isEmpty)
+        #expect(ReminderSectionBuilder.shouldShowHeaders(for: emptySections) == false)
 
-        #expect(sections.count == 1)
-        #expect(sections[0].kind == .anytime)
+        let oneSection = ReminderSectionBuilder.buildSections(
+            reminders: [anytimeOnly],
+            lists: [list],
+            now: now,
+            calendar: fixedCalendar
+        )
+        #expect(oneSection.count == 1)
+        #expect(oneSection[0].kind == .anytime)
+        #expect(ReminderSectionBuilder.shouldShowHeaders(for: oneSection) == false)
+
+        let twoSections = ReminderSectionBuilder.buildSections(
+            reminders: [anytimeOnly, todayOnly],
+            lists: [list],
+            now: now,
+            calendar: fixedCalendar
+        )
+        #expect(twoSections.count == 2)
+        #expect(ReminderSectionBuilder.shouldShowHeaders(for: twoSections) == true)
     }
 
     @Test("List mode groups by list ID and disambiguates same-name lists using sourceTitle")
@@ -116,13 +139,10 @@ struct ReminderSectionBuilderTests {
         let r1 = ReminderSnapshot(id: "r1", calendarId: "cal-a", title: "iCloud task")
         let r2 = ReminderSnapshot(id: "r2", calendarId: "cal-b", title: "Exchange task")
 
-        let options = ReminderSectionBuilder.Options(
-            filter: ReminderFilter(groupingMode: .list)
-        )
         let sections = ReminderSectionBuilder.buildSections(
             reminders: [r1, r2],
             lists: [icloudWork, exchangeWork, emptyList],
-            options: options,
+            filter: ReminderFilter(groupingMode: .list),
             now: now,
             calendar: fixedCalendar
         )
@@ -167,7 +187,7 @@ struct ReminderSectionBuilderTests {
         let sections1 = ReminderSectionBuilder.buildSections(
             reminders: [activeTagged, wrongList, completedTagged],
             lists: [list1, list2],
-            options: ReminderSectionBuilder.Options(filter: filterWithoutCompleted),
+            filter: filterWithoutCompleted,
             now: now,
             calendar: fixedCalendar
         )
@@ -179,7 +199,7 @@ struct ReminderSectionBuilderTests {
         let sections2 = ReminderSectionBuilder.buildSections(
             reminders: [activeTagged, wrongList, completedTagged],
             lists: [list1, list2],
-            options: ReminderSectionBuilder.Options(filter: filterWithCompleted),
+            filter: filterWithCompleted,
             now: now,
             calendar: fixedCalendar
         )
@@ -187,8 +207,8 @@ struct ReminderSectionBuilderTests {
         #expect(sections2[1].reminders.map(\.id) == ["r3"])
     }
 
-    @Test("Sorting respects due-date-on-top, flag+priority, and defaultOrder stably")
-    func sortingOptionsAndStability() {
+    @Test("Fixed sorting places due dates on top, then flagged, priority, and oldest first")
+    func fixedSortingRules() {
         let now = date(year: 2026, month: 6, day: 15, hour: 12)
         let list = ListDescriptor(id: "l1", title: "Tasks")
 
@@ -197,7 +217,7 @@ struct ReminderSectionBuilderTests {
             calendarId: "l1",
             title: "Dated",
             dueDate: date(year: 2026, month: 6, day: 20),
-            listOrderIndex: 10
+            creationDate: date(year: 2026, month: 6, day: 10)
         )
         let flagged = ReminderSnapshot(
             id: "flagged",
@@ -205,42 +225,36 @@ struct ReminderSectionBuilderTests {
             title: "Flagged",
             priority: .none,
             isFlagged: true,
-            listOrderIndex: 5
+            creationDate: date(year: 2026, month: 6, day: 9)
         )
         let high = ReminderSnapshot(
             id: "high",
             calendarId: "l1",
             title: "High",
             priority: .high,
-            listOrderIndex: 4
+            creationDate: date(year: 2026, month: 6, day: 8)
         )
-        let normalFirst = ReminderSnapshot(
-            id: "norm-1",
+        let older = ReminderSnapshot(
+            id: "older",
             calendarId: "l1",
-            title: "Normal 1",
-            listOrderIndex: 1
+            title: "Older",
+            creationDate: date(year: 2026, month: 6, day: 1)
         )
-        let normalSecond = ReminderSnapshot(
-            id: "norm-2",
+        let newer = ReminderSnapshot(
+            id: "newer",
             calendarId: "l1",
-            title: "Normal 2",
-            listOrderIndex: 2
+            title: "Newer",
+            creationDate: date(year: 2026, month: 6, day: 5)
         )
 
-        let options = ReminderSectionBuilder.Options(
-            filter: ReminderFilter(groupingMode: .list),
-            sortingOrder: .defaultOrder,
-            showRemindersWithDueDateOnTop: true,
-            sortRemindersByFlagAndPriority: true
-        )
         let sections = ReminderSectionBuilder.buildSections(
-            reminders: [normalSecond, high, dated, normalFirst, flagged],
+            reminders: [newer, high, dated, older, flagged],
             lists: [list],
-            options: options,
+            filter: ReminderFilter(groupingMode: .list),
             now: now,
             calendar: fixedCalendar
         )
 
-        #expect(sections[0].reminders.map(\.id) == ["dated", "flagged", "high", "norm-1", "norm-2"])
+        #expect(sections[0].reminders.map(\.id) == ["dated", "flagged", "high", "older", "newer"])
     }
 }

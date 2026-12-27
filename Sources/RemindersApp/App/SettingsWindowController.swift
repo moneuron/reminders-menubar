@@ -1,35 +1,10 @@
 import AppKit
-import Observation
 import RemindersCore
 import SwiftUI
 
 @MainActor
-@Observable
-final class SettingsTabState {
-    var selectedTab: SettingsTab = .general
-}
-
-private struct SettingsHostView: View {
-    let store: any RemindersStoreProtocol
-    let preferences: any PreferencesStoreProtocol
-    let launchAtLogin: any LaunchAtLoginControlling
-    @Bindable var tabState: SettingsTabState
-
-    var body: some View {
-        SettingsView(
-            store: store,
-            preferences: preferences,
-            launchAtLogin: launchAtLogin,
-            selectedTab: $tabState.selectedTab
-        )
-        .preferredColorScheme(preferences.rmbColorScheme.swiftUIColorScheme)
-    }
-}
-
-@MainActor
 public final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
-    private let tabState = SettingsTabState()
     private let store: any RemindersStoreProtocol
     private let preferences: any PreferencesStoreProtocol
     private let launchAtLogin: any LaunchAtLoginControlling
@@ -45,8 +20,8 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         super.init()
     }
 
-    public func open(tab: SettingsTab = .general) {
-        tabState.selectedTab = tab
+    public func open() {
+        launchAtLogin.refresh()
 
         if let existing = window {
             NSApp.activate()
@@ -54,13 +29,14 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
             return
         }
 
-        let hostView = SettingsHostView(
+        let settingsView = SettingsView(
             store: store,
             preferences: preferences,
-            launchAtLogin: launchAtLogin,
-            tabState: tabState
+            launchAtLogin: launchAtLogin
         )
-        let hosting = NSHostingController(rootView: hostView)
+        let hosting = NSHostingController(rootView: settingsView)
+        hosting.sizingOptions = [.preferredContentSize]
+
         let newWindow = NSWindow(contentViewController: hosting)
         newWindow.title = "Settings"
         newWindow.styleMask = [.titled, .closable]

@@ -8,11 +8,13 @@ public enum UnifiedInputKeyCommand: Equatable, Sendable {
     case arrowDown
     case arrowUp
     case tab
+    case space
 }
 
-/// Top unified input bar: one field to add and search, with live token highlighting,
-/// parsed metadata preview pills, Return action hint, and autocomplete dropdown.
-public struct UnifiedInputFieldView: View {
+/// Slim, borderless top unified input bar matching the quiet minimal aesthetic:
+/// `+` on the shared 14 pt left edge, `"New or search"` input, trailing `"..."` inside the row,
+/// and ONE quiet secondary-text line while typing (no boxed buttons, no multi-pill chip bar).
+public struct UnifiedInputFieldView<TrailingAccessory: View>: View {
     @Binding var text: String
     let highlightedSpans: [UIHighlightSpan]
     let parsedDraft: UIParsedDraft
@@ -32,13 +34,105 @@ public struct UnifiedInputFieldView: View {
     let onClearText: () -> Void
     let onHasTextSelectionChange: (Bool) -> Void
     let onFocusChange: (Bool) -> Void
+    let trailingAccessory: TrailingAccessory
 
-    @State private var dynamicHeight: CGFloat = 20
+    @State private var dynamicHeight: CGFloat = 18
+
+    public init(
+        text: Binding<String>,
+        highlightedSpans: [UIHighlightSpan],
+        parsedDraft: UIParsedDraft,
+        lists: [ListDescriptor],
+        defaultListId: String?,
+        hasSelectedMatch: Bool,
+        isTransparent: Bool,
+        programmaticRevision: UInt64,
+        programmaticCursorUTF16: Int?,
+        focusTrigger: UUID,
+        selectAllOnFocus: Bool,
+        autocompleteSuggestions: [UIAutocompleteSuggestion],
+        selectedAutocompleteIndex: Int?,
+        onCursorChange: @escaping (Int) -> Void,
+        onKeyCommand: @escaping (UnifiedInputKeyCommand) -> Bool,
+        onSelectAutocomplete: @escaping (Int) -> Void,
+        onClearText: @escaping () -> Void,
+        onHasTextSelectionChange: @escaping (Bool) -> Void,
+        onFocusChange: @escaping (Bool) -> Void,
+        @ViewBuilder trailingAccessory: () -> TrailingAccessory
+    ) {
+        _text = text
+        self.highlightedSpans = highlightedSpans
+        self.parsedDraft = parsedDraft
+        self.lists = lists
+        self.defaultListId = defaultListId
+        self.hasSelectedMatch = hasSelectedMatch
+        self.isTransparent = isTransparent
+        self.programmaticRevision = programmaticRevision
+        self.programmaticCursorUTF16 = programmaticCursorUTF16
+        self.focusTrigger = focusTrigger
+        self.selectAllOnFocus = selectAllOnFocus
+        self.autocompleteSuggestions = autocompleteSuggestions
+        self.selectedAutocompleteIndex = selectedAutocompleteIndex
+        self.onCursorChange = onCursorChange
+        self.onKeyCommand = onKeyCommand
+        self.onSelectAutocomplete = onSelectAutocomplete
+        self.onClearText = onClearText
+        self.onHasTextSelectionChange = onHasTextSelectionChange
+        self.onFocusChange = onFocusChange
+        self.trailingAccessory = trailingAccessory()
+    }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            inputFieldContainer
+        let isTyping = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
+        VStack(alignment: .leading, spacing: 0) {
+            // Single slim top row: `+` + borderless "New or search" + borderless "..."
+            HStack(alignment: .top, spacing: UITheme.columnSpacing) {
+                Image(systemName: "plus")
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(.secondary)
+                    .frame(width: UITheme.leadingColumnWidth, height: 18)
+                    .accessibilityHidden(true)
+
+                HighlightedInputTextView(
+                    text: $text,
+                    placeholder: "New or search",
+                    highlightedSpans: highlightedSpans,
+                    dynamicHeight: $dynamicHeight,
+                    programmaticRevision: programmaticRevision,
+                    programmaticCursorUTF16: programmaticCursorUTF16,
+                    focusTrigger: focusTrigger,
+                    selectAllOnFocus: selectAllOnFocus,
+                    hasAutocompleteSuggestions: !autocompleteSuggestions.isEmpty,
+                    onCursorChange: onCursorChange,
+                    onKeyCommand: onKeyCommand,
+                    onHasTextSelectionChange: onHasTextSelectionChange,
+                    onFocusChange: onFocusChange
+                )
+                .frame(height: dynamicHeight)
+
+                HStack(spacing: 6) {
+                    if !text.isEmpty {
+                        Button(action: onClearText) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.tertiary)
+                                .frame(width: 16, height: 18)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Clear input (Esc)")
+                        .accessibilityLabel("Clear input")
+                    }
+
+                    trailingAccessory
+                }
+            }
+            .padding(.horizontal, UITheme.horizontalInset)
+            .padding(.top, 11)
+            .padding(.bottom, isTyping && autocompleteSuggestions.isEmpty ? 4 : 9)
+
+            // Autocomplete dropdown OR one quiet parsed-metadata summary line while typing
             if !autocompleteSuggestions.isEmpty {
                 AutocompleteDropdownView(
                     suggestions: autocompleteSuggestions,
@@ -46,198 +140,72 @@ public struct UnifiedInputFieldView: View {
                     isTransparent: isTransparent,
                     onSelect: onSelectAutocomplete
                 )
-            } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                ParsedDraftChipsBar(
-                    parsedDraft: parsedDraft,
-                    lists: lists,
-                    defaultListId: defaultListId,
-                    hasSelectedMatch: hasSelectedMatch
-                )
+                .padding(.horizontal, UITheme.horizontalInset)
+                .padding(.bottom, 8)
+            } else if isTyping, let summary = quietParsedSummaryLine {
+                Text(summary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.leading, UITheme.textColumnLeading)
+                    .padding(.trailing, UITheme.horizontalInset)
+                    .padding(.bottom, 8)
             }
+
+            // Single subtle hairline separator beneath the input row
+            Rectangle()
+                .fill(UITheme.hairlineSeparator())
+                .frame(height: 0.5)
+                .padding(.horizontal, UITheme.horizontalInset)
         }
     }
 
-    private var inputFieldContainer: some View {
-        HStack(alignment: .center, spacing: 6) {
-            Image(systemName: hasSelectedMatch ? "magnifyingglass" : "plus.circle")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+    /// One quiet secondary-text line showing parsed date, target list, and any extra parsed attributes.
+    private var quietParsedSummaryLine: String? {
+        var parts: [String] = []
 
-            HighlightedInputTextView(
-                text: $text,
-                placeholder: "Add or search reminders…",
-                highlightedSpans: highlightedSpans,
-                dynamicHeight: $dynamicHeight,
-                programmaticRevision: programmaticRevision,
-                programmaticCursorUTF16: programmaticCursorUTF16,
-                focusTrigger: focusTrigger,
-                selectAllOnFocus: selectAllOnFocus,
-                hasAutocompleteSuggestions: !autocompleteSuggestions.isEmpty,
-                onCursorChange: onCursorChange,
-                onKeyCommand: onKeyCommand,
-                onHasTextSelectionChange: onHasTextSelectionChange,
-                onFocusChange: onFocusChange
-            )
-            .frame(height: dynamicHeight)
-
-            if !text.isEmpty {
-                Button(action: onClearText) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
-                .help("Clear input (Esc)")
-                .accessibilityLabel("Clear input")
-            }
+        if let dueDate = parsedDraft.dueDate {
+            parts.append(ReminderDateFormatter.relativeDescription(for: dueDate, hasTime: parsedDraft.hasTime))
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(UITheme.inputBackground(isTransparent: isTransparent))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-        )
-    }
-}
 
-// MARK: - Parsed Draft Preview Pills + Return Cue
-
-private struct ParsedDraftChipsBar: View {
-    let parsedDraft: UIParsedDraft
-    let lists: [ListDescriptor]
-    let defaultListId: String?
-    let hasSelectedMatch: Bool
-
-    var body: some View {
-        HStack(spacing: 5) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    if let targetList = resolvedList {
-                        let disambiguator = ListDisambiguator(lists: lists)
-                        chipLabel {
-                            Circle()
-                                .fill(targetList.color.swiftUIColor)
-                                .frame(width: 6, height: 6)
-                            Text(disambiguator.displayTitle(for: targetList))
-                        }
-                    }
-
-                    if let dueDate = parsedDraft.dueDate {
-                        chipLabel(tint: UITheme.dateBlue) {
-                            Image(systemName: parsedDraft.isUrgent ? "alarm" : "calendar")
-                            Text(ReminderDateFormatter.relativeDescription(for: dueDate, hasTime: parsedDraft.hasTime))
-                        }
-                    }
-
-                    if parsedDraft.recurrence != .none {
-                        chipLabel(tint: UITheme.recurrenceTeal) {
-                            Image(systemName: "repeat")
-                            Text(parsedDraft.recurrence.displayTitle)
-                        }
-                    }
-
-                    if parsedDraft.priority != .none {
-                        chipLabel(tint: UITheme.priorityRed) {
-                            Text(priorityIndicator(for: parsedDraft.priority))
-                            Text(parsedDraft.priority.displayTitle)
-                        }
-                    }
-
-                    if parsedDraft.isFlagged {
-                        chipLabel(tint: UITheme.flagOrange) {
-                            Image(systemName: "flag.fill")
-                            Text("Flagged")
-                        }
-                    }
-
-                    if parsedDraft.isUrgent {
-                        chipLabel(tint: UITheme.urgentPurple) {
-                            Image(systemName: "alarm.fill")
-                            Text("Urgent")
-                        }
-                    }
-
-                    ForEach(parsedDraft.tags) { tag in
-                        chipLabel(tint: UITheme.tagPurple) {
-                            Text("#\(tag.name)")
-                        }
-                    }
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            returnActionBadge
+        if let targetList = resolvedTargetList {
+            let disambiguator = ListDisambiguator(lists: lists)
+            parts.append(disambiguator.displayTitle(for: targetList))
         }
+
+        if parsedDraft.recurrence != .none {
+            parts.append(parsedDraft.recurrence.displayTitle)
+        }
+
+        if parsedDraft.priority != .none {
+            parts.append("\(parsedDraft.priority.displayTitle) priority")
+        }
+
+        if parsedDraft.isFlagged {
+            parts.append("Flagged")
+        }
+
+        if parsedDraft.isUrgent {
+            parts.append("Urgent")
+        }
+
+        if !parsedDraft.tags.isEmpty {
+            parts.append(parsedDraft.tags.map { "#\($0.name)" }.joined(separator: " "))
+        }
+
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: " · ")
     }
 
-    private var resolvedList: ListDescriptor? {
+    private var resolvedTargetList: ListDescriptor? {
         if let explicitId = parsedDraft.listId {
             return lists.first(where: { $0.id == explicitId })
         }
-        if !hasSelectedMatch, parsedDraft.canCreate, let fallbackId = defaultListId {
+        if parsedDraft.canCreate, let fallbackId = defaultListId {
             return lists.first(where: { $0.id == fallbackId })
         }
         return nil
-    }
-
-    @ViewBuilder
-    private var returnActionBadge: some View {
-        if hasSelectedMatch {
-            HStack(spacing: 3) {
-                Text("⏎")
-                Text("Edit")
-            }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.primary.opacity(0.07)))
-            .fixedSize()
-        } else if parsedDraft.canCreate {
-            HStack(spacing: 3) {
-                Text("⏎")
-                Text("Add")
-            }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(Color.accentColor)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
-            .fixedSize()
-        }
-    }
-
-    private func chipLabel<Content: View>(
-        tint: Color = .secondary,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        HStack(spacing: 3) {
-            content()
-        }
-        .font(.system(size: 10.5, weight: .medium))
-        .foregroundStyle(tint)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(
-            Capsule()
-                .fill(tint == .secondary ? Color.primary.opacity(0.06) : tint.opacity(0.12))
-        )
-        .fixedSize()
-    }
-
-    private func priorityIndicator(for priority: ReminderPriority) -> String {
-        switch priority {
-        case .high: "!!!"
-        case .medium: "!!"
-        case .low: "!"
-        case .none: ""
-        }
     }
 }
 
@@ -281,7 +249,7 @@ private struct AutocompleteDropdownView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 4.5)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(isSelected ? Color.accentColor : Color.clear)
@@ -304,7 +272,7 @@ private struct AutocompleteDropdownView: View {
     }
 }
 
-// MARK: - AppKit Highlighted Text View (Fixes Focused Programmatic Clear & IME Safety)
+// MARK: - AppKit Highlighted Text View (Focused Programmatic Clear, IME Safety & Space-to-Complete)
 
 private struct HighlightedInputTextView: NSViewRepresentable {
     @Binding var text: String
@@ -325,20 +293,20 @@ private struct HighlightedInputTextView: NSViewRepresentable {
     private static let maxLines = 2
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = SafeGeometryScrollView(frame: NSRect(x: 0, y: 0, width: 220, height: 20))
+        let scrollView = SafeGeometryScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 18))
         scrollView.hasVerticalScroller = false
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
 
-        let textView = UnifiedInputNSTextView(frame: NSRect(x: 0, y: 0, width: 220, height: 20))
+        let textView = UnifiedInputNSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 18))
         textView.minSize = NSSize(width: 0, height: 18)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
-        textView.textContainer?.containerSize = NSSize(width: 220, height: CGFloat.greatestFiniteMagnitude)
+        textView.textContainer?.containerSize = NSSize(width: 200, height: CGFloat.greatestFiniteMagnitude)
         textView.textContainer?.widthTracksTextView = true
 
         textView.placeholder = placeholder
@@ -351,10 +319,13 @@ private struct HighlightedInputTextView: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.textContainerInset = NSSize(width: 0, height: 1)
-        textView.textContainer?.lineFragmentPadding = 1
+        textView.textContainer?.lineFragmentPadding = 0
         textView.delegate = context.coordinator
         textView.onFocusChanged = { isFocused in
             context.coordinator.parent.onFocusChange(isFocused)
+        }
+        textView.onSpaceKey = {
+            context.coordinator.parent.onKeyCommand(.space)
         }
 
         scrollView.documentView = textView
@@ -381,7 +352,6 @@ private struct HighlightedInputTextView: NSViewRepresentable {
         // Never clobber active IME composition
         if !textView.hasMarkedText() {
             if revisionChanged {
-                // Programmatic clear or autocomplete insertion MUST update even when focused!
                 let targetCursor = programmaticCursorUTF16 ?? (text as NSString).length
                 let clamped = min(max(targetCursor, 0), (text as NSString).length)
                 context.coordinator.isApplyingProgrammaticUpdate = true
@@ -506,7 +476,6 @@ private struct HighlightedInputTextView: NSViewRepresentable {
         ) -> Bool {
             guard let replacementString else { return true }
             if replacementString.rangeOfCharacter(from: .newlines) != nil {
-                // Sanitize pasted multi-line text into single-line spaces
                 let sanitized = replacementString
                     .components(separatedBy: .newlines)
                     .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -521,7 +490,6 @@ private struct HighlightedInputTextView: NSViewRepresentable {
         }
 
         func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            // Respect IME composition before intercepting navigation/submit keys
             guard !textView.hasMarkedText() else { return false }
 
             switch commandSelector {
@@ -557,9 +525,21 @@ private final class UnifiedInputNSTextView: NSTextView {
     }
     var shouldFocusOnMoveToWindow = false
     var onFocusChanged: ((Bool) -> Void)?
+    var onSpaceKey: (() -> Bool)?
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0)))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if !hasMarkedText(),
+           modifiers.isEmpty,
+           event.charactersIgnoringModifiers == " ",
+           onSpaceKey?() == true {
+            return
+        }
+        super.keyDown(with: event)
     }
 
     override func viewDidMoveToWindow() {

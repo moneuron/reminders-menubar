@@ -54,10 +54,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { await self.store.reload() }
             },
             onOpenSettings: { [weak self] in
-                self?.settingsWindowController?.open(tab: .general)
-            },
-            onOpenAbout: { [weak self] in
-                self?.settingsWindowController?.open(tab: .about)
+                self?.settingsWindowController?.open()
             },
             onQuit: {
                 NSApp.terminate(nil)
@@ -66,8 +63,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let statusBar = StatusBarController(
             store: store,
-            rightClickMenuHelper: menuHelper,
-            popoverSize: NSSize(width: UITheme.popoverWidth, height: UITheme.popoverHeight)
+            rightClickMenuHelper: menuHelper
         ) { [weak self] in
             guard let self else { return NSHostingController(rootView: AnyView(EmptyView())) }
             let rootView = PopoverRootView(
@@ -76,7 +72,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 inputHandler: self.inputHandler,
                 onOpenSettings: { [weak self] in
                     self?.statusBarController?.closePopover()
-                    self?.settingsWindowController?.open(tab: .general)
+                    self?.settingsWindowController?.open()
                 },
                 onClosePopover: { [weak self] in
                     self?.statusBarController?.closePopover()
@@ -90,20 +86,22 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                         inputHasTextSelection: hasSelection,
                         isInlineEditorTextFocused: editorFocused
                     )
+                },
+                onPreferredHeightChange: { [weak self] height in
+                    self?.statusBarController?.updatePopoverHeight(height)
                 }
             )
-            return NSHostingController(rootView: rootView)
+            let hosting = NSHostingController(rootView: rootView)
+            hosting.sizingOptions = []
+            return hosting
         }
         self.statusBarController = statusBar
-        statusBar.applyAppearance(colorScheme: preferences.rmbColorScheme)
         statusBar.onPopoverDidClose = { [weak self] in
             self?.copyShortcutMonitor.clearContext()
         }
 
         store.onMenuBarPresentationChange = { [weak self] presentation in
-            guard let self else { return }
-            self.statusBarController?.applyPresentation(presentation)
-            self.statusBarController?.applyAppearance(colorScheme: self.preferences.rmbColorScheme)
+            self?.statusBarController?.applyPresentation(presentation)
         }
 
         copyShortcutMonitor.isPopoverKeyWindow = { [weak self] in
