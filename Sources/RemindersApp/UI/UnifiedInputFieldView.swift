@@ -327,8 +327,19 @@ private struct HighlightedInputTextView: NSViewRepresentable {
         textView.onSpaceKey = {
             context.coordinator.parent.onKeyCommand(.space)
         }
+        textView.onLayoutWidthChanged = { [weak coordinator = context.coordinator, weak textView] in
+            guard let coordinator, let textView else { return }
+            coordinator.parent.updateDynamicHeight(for: textView)
+        }
 
         scrollView.documentView = textView
+        scrollView.onContentWidthChanged = { [weak coordinator = context.coordinator, weak textView] newWidth in
+            guard let coordinator, let textView, newWidth > 1 else { return }
+            if abs(textView.frame.width - newWidth) > 0.5 {
+                textView.setFrameSize(NSSize(width: newWidth, height: textView.frame.height))
+            }
+            coordinator.parent.updateDynamicHeight(for: textView)
+        }
 
         context.coordinator.lastProgrammaticRevision = programmaticRevision
         context.coordinator.lastFocusTrigger = focusTrigger
@@ -417,16 +428,21 @@ private struct HighlightedInputTextView: NSViewRepresentable {
     }
 
     private func updateDynamicHeight(for textView: NSTextView) {
-        guard textView.bounds.width > 1,
+        let effectiveWidth = textView.enclosingScrollView?.contentSize.width ?? textView.bounds.width
+        guard effectiveWidth > 1,
               let layoutManager = textView.layoutManager,
               let textContainer = textView.textContainer else {
             return
         }
+        if abs(textContainer.containerSize.width - effectiveWidth) > 0.5 {
+            textContainer.containerSize = NSSize(width: effectiveWidth, height: CGFloat.greatestFiniteMagnitude)
+        }
         layoutManager.ensureLayout(for: textContainer)
         let lineHeight = ceil(layoutManager.defaultLineHeight(for: Self.textFont))
-        let maxHeight = lineHeight * CGFloat(Self.maxLines) + 2
-        let usedHeight = ceil(layoutManager.usedRect(for: textContainer).height) + 2
-        let targetHeight = min(max(usedHeight, lineHeight + 2), maxHeight)
+        let insetY = textView.textContainerInset.height * 2
+        let maxHeight = lineHeight * CGFloat(Self.maxLines) + insetY
+        let usedHeight = ceil(layoutManager.usedRect(for: textContainer).height) + insetY
+        let targetHeight = min(max(usedHeight, lineHeight + insetY), maxHeight)
 
         if abs(dynamicHeight - targetHeight) > 0.5 {
             DispatchQueue.main.async {
@@ -457,6 +473,7 @@ private struct HighlightedInputTextView: NSViewRepresentable {
             let selection = textView.selectedRange()
             parent.onCursorChange(selection.location)
             parent.onHasTextSelectionChange(selection.length > 0)
+            parent.updateDynamicHeight(for: textView)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
@@ -467,6 +484,7 @@ private struct HighlightedInputTextView: NSViewRepresentable {
             let selection = textView.selectedRange()
             parent.onCursorChange(selection.location)
             parent.onHasTextSelectionChange(selection.length > 0)
+            parent.updateDynamicHeight(for: textView)
         }
 
         func textView(
@@ -514,8 +532,25 @@ private struct HighlightedInputTextView: NSViewRepresentable {
 }
 
 private final class SafeGeometryScrollView: NSScrollView {
+    var onContentWidthChanged: ((CGFloat) -> Void)?
+    private var lastReportedWidth: CGFloat = 0
+
     override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0)))
+        let clamped = NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0))
+        super.setFrameSize(clamped)
+        notifyWidthIfNeeded()
+    }
+
+    override func layout() {
+        super.layout()
+        notifyWidthIfNeeded()
+    }
+
+    private func notifyWidthIfNeeded() {
+        let width = contentSize.width
+        guard width > 1, abs(width - lastReportedWidth) > 0.5 else { return }
+        lastReportedWidth = width
+        onContentWidthChanged?(width)
     }
 }
 
@@ -526,9 +561,16 @@ private final class UnifiedInputNSTextView: NSTextView {
     var shouldFocusOnMoveToWindow = false
     var onFocusChanged: ((Bool) -> Void)?
     var onSpaceKey: (() -> Bool)?
+    var onLayoutWidthChanged: (() -> Void)?
+    private var lastLayoutWidth: CGFloat = 0
 
     override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0)))
+        let clamped = NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0))
+        super.setFrameSize(clamped)
+        if clamped.width > 1, abs(clamped.width - lastLayoutWidth) > 0.5 {
+            lastLayoutWidth = clamped.width
+            onLayoutWidthChanged?()
+        }
     }
 
     override func keyDown(with event: NSEvent) {
@@ -544,6 +586,7 @@ private final class UnifiedInputNSTextView: NSTextView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        onLayoutWidthChanged?()
         if shouldFocusOnMoveToWindow, let window {
             shouldFocusOnMoveToWindow = false
             DispatchQueue.main.async { [weak self, weak window] in

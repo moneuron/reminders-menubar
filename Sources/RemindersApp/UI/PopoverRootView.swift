@@ -88,7 +88,7 @@ public struct PopoverRootView: View {
             : flattenVisibleIds(from: store.sections)
         let maxListHeight = max(80, UITheme.popoverMaxHeight - topChromeHeight - bottomChromeHeight)
 
-        VStack(spacing: 0) {
+        let popoverContent = VStack(spacing: 0) {
             VStack(spacing: 0) {
                 if store.authorizationStatus == .authorized {
                     UnifiedInputFieldView(
@@ -158,63 +158,79 @@ public struct PopoverRootView: View {
             }
         }
         .frame(width: UITheme.popoverWidth)
-        .background(UITheme.popoverBackground(isTransparent: isTransparent))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { totalHeight in
             let clamped = ceil(min(max(totalHeight, UITheme.popoverMinHeight), UITheme.popoverMaxHeight))
             onPreferredHeightChange?(clamped)
         }
-        .background(keyboardShortcutsLayer)
-        .onAppear {
-            focusInput(selectAll: false)
-            notifyCopyContext()
-        }
-        .onChange(of: rawText) { _, _ in
-            selectedMatchId = nil
-            autocompleteDismissed = false
-            selectedAutocompleteIndex = nil
-            notifyCopyContext()
-        }
-        .onChange(of: visibleIds) { _, updatedIds in
-            if let current = selectedMatchId, !updatedIds.contains(current) {
+
+        let deleteBinding = Binding<Bool>(
+            get: { pendingDeleteReminder != nil },
+            set: { if !$0 { pendingDeleteReminder = nil } }
+        )
+
+        let framedPopover = popoverContent
+            .frame(
+                minWidth: UITheme.popoverWidth,
+                maxWidth: UITheme.popoverWidth,
+                minHeight: UITheme.popoverMinHeight,
+                maxHeight: .infinity,
+                alignment: .top
+            )
+            .background {
+                UITheme.popoverBackground(isTransparent: isTransparent)
+                    .ignoresSafeArea()
+            }
+            .background(keyboardShortcutsLayer)
+
+        return framedPopover
+            .onAppear {
+                focusInput(selectAll: false)
+                notifyCopyContext()
+            }
+            .onChange(of: rawText) { _, _ in
                 selectedMatchId = nil
+                autocompleteDismissed = false
+                selectedAutocompleteIndex = nil
+                notifyCopyContext()
             }
-            if let expanded = expandedReminderId, !updatedIds.contains(expanded) {
-                expandedReminderId = nil
-                isInlineEditorTextFocused = false
-            }
-        }
-        .onChange(of: selectedMatchId) { _, _ in notifyCopyContext() }
-        .onChange(of: expandedReminderId) { _, _ in notifyCopyContext() }
-        .onChange(of: hoveredReminderId) { _, _ in notifyCopyContext() }
-        .onChange(of: inputHasTextSelection) { _, _ in notifyCopyContext() }
-        .onChange(of: isInlineEditorTextFocused) { _, _ in notifyCopyContext() }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("rmbDidCopyReminder"))) { notification in
-            if let reminderId = notification.object as? String {
-                showCopiedBadge(for: reminderId)
-            }
-        }
-        .confirmationDialog(
-            "Delete Reminder?",
-            isPresented: Binding(
-                get: { pendingDeleteReminder != nil },
-                set: { if !$0 { pendingDeleteReminder = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                if let target = pendingDeleteReminder {
-                    performDelete(target)
+            .onChange(of: visibleIds) { _, updatedIds in
+                if let current = selectedMatchId, !updatedIds.contains(current) {
+                    selectedMatchId = nil
                 }
-                pendingDeleteReminder = nil
+                if let expanded = expandedReminderId, !updatedIds.contains(expanded) {
+                    expandedReminderId = nil
+                    isInlineEditorTextFocused = false
+                }
             }
-            Button("Cancel", role: .cancel) {
-                pendingDeleteReminder = nil
+            .onChange(of: selectedMatchId) { _, _ in notifyCopyContext() }
+            .onChange(of: expandedReminderId) { _, _ in notifyCopyContext() }
+            .onChange(of: hoveredReminderId) { _, _ in notifyCopyContext() }
+            .onChange(of: inputHasTextSelection) { _, _ in notifyCopyContext() }
+            .onChange(of: isInlineEditorTextFocused) { _, _ in notifyCopyContext() }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("rmbDidCopyReminder"))) { notification in
+                if let reminderId = notification.object as? String {
+                    showCopiedBadge(for: reminderId)
+                }
             }
-        } message: {
-            if let target = pendingDeleteReminder {
-                Text("\"\(target.title)\" will be permanently removed.")
+            .confirmationDialog(
+                "Delete Reminder?",
+                isPresented: deleteBinding,
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    if let target = pendingDeleteReminder {
+                        performDelete(target)
+                    }
+                    pendingDeleteReminder = nil
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingDeleteReminder = nil
+                }
+            } message: {
+                if let target = pendingDeleteReminder {
+                    Text("\"\(target.title)\" will be permanently removed.")
+                }
             }
-        }
     }
 
     // MARK: - Borderless "..." Overflow Button (Inside Top Input Row)
