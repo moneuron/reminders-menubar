@@ -121,6 +121,7 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
 
     private func openPopover() {
         guard let button = statusItem.button else { return }
+        applyAppearance(colorScheme: store.preferences.rmbColorScheme)
         if popover.contentViewController == nil {
             popover.contentViewController = makePopoverContent()
         }

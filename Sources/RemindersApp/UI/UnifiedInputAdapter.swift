@@ -169,6 +169,161 @@ public struct UnifiedInputHandler: Sendable {
         self.search = search
     }
 
+    /// Production handler backed by `RemindersCore/Input`'s `ReminderInputParser` and `ReminderSearchIndex`.
+    public static func live(parser: any InputParserProtocol = ReminderInputParser()) -> UnifiedInputHandler {
+        let indexCache = CachedSearchIndex()
+
+        return UnifiedInputHandler(
+            parse: { rawText, lists, knownTags, defaultListId, autoSuggestToday in
+                let context = InputParserContext(
+                    now: Date(),
+                    calendar: .autoupdatingCurrent,
+                    lists: lists,
+                    knownTags: knownTags,
+                    defaultListId: defaultListId,
+                    autoSuggestToday: autoSuggestToday
+                )
+                let parsed = parser.parse(rawText, context: context)
+                return convertParsedDraft(parsed, lists: lists)
+            },
+            autocomplete: { rawText, cursorUTF16, lists, knownTags in
+                let context = InputParserContext(
+                    now: Date(),
+                    calendar: .autoupdatingCurrent,
+                    lists: lists,
+                    knownTags: knownTags,
+                    defaultListId: nil,
+                    autoSuggestToday: false
+                )
+                let nsLength = (rawText as NSString).length
+                let clamped = min(max(cursorUTF16, 0), nsLength)
+                let cursorIndex = Range(NSRange(location: clamped, length: 0), in: rawText)?.lowerBound
+                    ?? rawText.endIndex
+                let listsById = Dictionary(uniqueKeysWithValues: lists.map { ($0.id, $0) })
+
+                return parser.autocompleteSuggestions(in: rawText, cursor: cursorIndex, context: context)
+                    .map { suggestion in
+                        let nsRange = NSRange(suggestion.replacementRange, in: rawText)
+                        switch suggestion.kind {
+                        case .list(let listId):
+                            return UIAutocompleteSuggestion(
+                                id: suggestion.id,
+                                displayTitle: suggestion.displayTitle,
+                                subtitle: suggestion.subtitle,
+                                listColor: listsById[listId]?.color ?? .defaultBlue,
+                                isTag: false,
+                                insertToken: suggestion.insertToken,
+                                replacementRange: nsRange
+                            )
+                        case .tag:
+                            return UIAutocompleteSuggestion(
+                                id: suggestion.id,
+                                displayTitle: suggestion.displayTitle,
+                                subtitle: suggestion.subtitle,
+                                listColor: nil,
+                                isTag: true,
+                                insertToken: suggestion.insertToken,
+                                replacementRange: nsRange
+                            )
+                        }
+                    }
+            },
+            search: { rawText, parsedUI, reminders, lists, includeCompleted in
+                let parsedCore = convertToCoreParsedDraft(parsedUI)
+                let query = ReminderSearchQuery.make(
+                    rawText: rawText,
+                    parsed: parsedCore,
+                    includeCompleted: includeCompleted
+                )
+                guard !query.isEmpty else { return [] }
+                let index = indexCache.index(for: reminders, lists: lists)
+                return index.search(query).map(\.reminder)
+            }
+        )
+    }
+
+    private static func convertParsedDraft(
+        _ parsed: ParsedReminderDraft,
+        lists: [ListDescriptor]
+    ) -> UIParsedDraft {
+        let listsById = Dictionary(uniqueKeysWithValues: lists.map { ($0.id, $0) })
+        let uiSpans: [UIHighlightSpan] = parsed.highlightSpans.map { span in
+            let nsRange = NSRange(span.range, in: parsed.rawText)
+            let uiKind: UIHighlightKind
+            switch span.kind {
+            case .date:
+                uiKind = .date
+            case .list(let listId):
+                uiKind = .list(listsById[listId]?.color ?? .defaultBlue)
+            case .tag:
+                uiKind = .tag
+            case .priority:
+                uiKind = .priority
+            case .flagged:
+                uiKind = .flagged
+            case .urgent:
+                uiKind = .urgent
+            case .recurrence:
+                uiKind = .recurrence
+            }
+            return UIHighlightSpan(range: nsRange, kind: uiKind)
+        }
+
+        return UIParsedDraft(
+            rawText: parsed.rawText,
+            cleanTitle: parsed.cleanTitle,
+            dueDate: parsed.dueDate,
+            hasTime: parsed.hasTime,
+            isAutoSuggestedDate: parsed.isAutoSuggestedDate,
+            listId: parsed.listId,
+            priority: parsed.priority,
+            isFlagged: parsed.isFlagged,
+            isUrgent: parsed.isUrgent,
+            tags: parsed.tags,
+            recurrence: parsed.recurrence,
+            highlightSpans: uiSpans
+        )
+    }
+
+    private static func convertToCoreParsedDraft(_ ui: UIParsedDraft) -> ParsedReminderDraft {
+        let coreSpans: [HighlightSpan] = ui.highlightSpans.compactMap { span in
+            guard let stringRange = Range(span.range, in: ui.rawText) else { return nil }
+            let coreKind: HighlightKind
+            switch span.kind {
+            case .date:
+                coreKind = .date
+            case .list:
+                coreKind = .list(listId: ui.listId ?? "")
+            case .tag:
+                coreKind = .tag
+            case .priority:
+                coreKind = .priority
+            case .flagged:
+                coreKind = .flagged
+            case .urgent:
+                coreKind = .urgent
+            case .recurrence:
+                coreKind = .recurrence
+            }
+            return HighlightSpan(range: stringRange, kind: coreKind)
+        }
+
+        return ParsedReminderDraft(
+            rawText: ui.rawText,
+            cleanTitle: ui.cleanTitle,
+            dueDate: ui.dueDate,
+            hasTime: ui.hasTime,
+            isAutoSuggestedDate: ui.isAutoSuggestedDate,
+            listId: ui.listId,
+            priority: ui.priority,
+            isFlagged: ui.isFlagged,
+            isUrgent: ui.isUrgent,
+            tags: ui.tags,
+            recurrence: ui.recurrence,
+            highlightSpans: coreSpans
+        )
+    }
+
     /// Lightweight pure-Swift fallback parser/autocomplete/accent-insensitive search for Step 5 sample previews.
     public static let sampleDefault = UnifiedInputHandler(
         parse: { rawText, lists, _, defaultListId, autoSuggestToday in
@@ -460,5 +615,25 @@ private enum SampleInputEngine {
         }
         let matchingBase = lists.filter { $0.title.lowercased().replacingOccurrences(of: " ", with: "-") == slug }
         return matchingBase.first(where: \.isDefault) ?? matchingBase.first
+    }
+}
+
+private final class CachedSearchIndex: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lastReminders: [ReminderSnapshot] = []
+    private var lastLists: [ListDescriptor] = []
+    private var cached: ReminderSearchIndex?
+
+    func index(for reminders: [ReminderSnapshot], lists: [ListDescriptor]) -> ReminderSearchIndex {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached, lastReminders == reminders, lastLists == lists {
+            return cached
+        }
+        let built = ReminderSearchIndex(reminders: reminders, lists: lists)
+        lastReminders = reminders
+        lastLists = lists
+        cached = built
+        return built
     }
 }

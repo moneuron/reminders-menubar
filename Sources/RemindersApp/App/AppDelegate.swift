@@ -12,6 +12,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public let store: RemindersStore
     public let launchAtLogin: LaunchAtLoginService
     public let copyShortcutMonitor: CopyShortcutMonitor
+    public let inputHandler: UnifiedInputHandler
 
     private var statusBarController: StatusBarController?
     private var settingsWindowController: SettingsWindowController?
@@ -33,21 +34,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         self.store = remindersStore
         self.launchAtLogin = loginService
         self.copyShortcutMonitor = copyMonitor
+        self.inputHandler = UnifiedInputHandler.live()
         super.init()
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         observeReduceTransparency()
 
-        let settingsController = SettingsWindowController { [weak self] initialTab in
-            guard let self else { return AnyView(EmptyView()) }
-            return AppViewFactory.makeSettingsView(
-                preferences: self.preferences,
-                launchAtLogin: self.launchAtLogin,
-                store: self.store,
-                initialTab: initialTab
-            )
-        }
+        let settingsController = SettingsWindowController(
+            store: store,
+            preferences: preferences,
+            launchAtLogin: launchAtLogin
+        )
         self.settingsWindowController = settingsController
 
         let menuHelper = RightClickMenuHelper(
@@ -56,10 +54,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { await self.store.reload() }
             },
             onOpenSettings: { [weak self] in
-                self?.settingsWindowController?.open(tab: "general")
+                self?.settingsWindowController?.open(tab: .general)
             },
             onOpenAbout: { [weak self] in
-                self?.settingsWindowController?.open(tab: "about")
+                self?.settingsWindowController?.open(tab: .about)
             },
             onQuit: {
                 NSApp.terminate(nil)
@@ -68,21 +66,33 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let statusBar = StatusBarController(
             store: store,
-            rightClickMenuHelper: menuHelper
+            rightClickMenuHelper: menuHelper,
+            popoverSize: NSSize(width: UITheme.popoverWidth, height: UITheme.popoverHeight)
         ) { [weak self] in
             guard let self else { return NSHostingController(rootView: AnyView(EmptyView())) }
-            let view = AppViewFactory.makePopoverView(
+            let rootView = PopoverRootView(
                 store: self.store,
                 preferences: self.preferences,
+                inputHandler: self.inputHandler,
                 onOpenSettings: { [weak self] in
                     self?.statusBarController?.closePopover()
-                    self?.settingsWindowController?.open(tab: "general")
+                    self?.settingsWindowController?.open(tab: .general)
                 },
                 onClosePopover: { [weak self] in
                     self?.statusBarController?.closePopover()
+                },
+                onQuit: {
+                    NSApp.terminate(nil)
+                },
+                onCopyTargetChanged: { [weak self] targetId, hasSelection, editorFocused in
+                    self?.copyShortcutMonitor.updateContext(
+                        targetReminderId: targetId,
+                        inputHasTextSelection: hasSelection,
+                        isInlineEditorTextFocused: editorFocused
+                    )
                 }
             )
-            return NSHostingController(rootView: view)
+            return NSHostingController(rootView: rootView)
         }
         self.statusBarController = statusBar
         statusBar.applyAppearance(colorScheme: preferences.rmbColorScheme)
