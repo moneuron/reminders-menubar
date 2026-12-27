@@ -325,15 +325,21 @@ private struct HighlightedInputTextView: NSViewRepresentable {
     private static let maxLines = 2
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = UnifiedInputNSTextView.scrollableTextView()
+        let scrollView = SafeGeometryScrollView(frame: NSRect(x: 0, y: 0, width: 220, height: 20))
         scrollView.hasVerticalScroller = false
         scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
 
-        guard let textView = scrollView.documentView as? UnifiedInputNSTextView else {
-            return scrollView
-        }
+        let textView = UnifiedInputNSTextView(frame: NSRect(x: 0, y: 0, width: 220, height: 20))
+        textView.minSize = NSSize(width: 0, height: 18)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.containerSize = NSSize(width: 220, height: CGFloat.greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
 
         textView.placeholder = placeholder
         textView.font = Self.textFont
@@ -350,6 +356,8 @@ private struct HighlightedInputTextView: NSViewRepresentable {
         textView.onFocusChanged = { isFocused in
             context.coordinator.parent.onFocusChange(isFocused)
         }
+
+        scrollView.documentView = textView
 
         context.coordinator.lastProgrammaticRevision = programmaticRevision
         context.coordinator.lastFocusTrigger = focusTrigger
@@ -439,7 +447,8 @@ private struct HighlightedInputTextView: NSViewRepresentable {
     }
 
     private func updateDynamicHeight(for textView: NSTextView) {
-        guard let layoutManager = textView.layoutManager,
+        guard textView.bounds.width > 1,
+              let layoutManager = textView.layoutManager,
               let textContainer = textView.textContainer else {
             return
         }
@@ -536,12 +545,22 @@ private struct HighlightedInputTextView: NSViewRepresentable {
     }
 }
 
+private final class SafeGeometryScrollView: NSScrollView {
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0)))
+    }
+}
+
 private final class UnifiedInputNSTextView: NSTextView {
     var placeholder = "" {
         didSet { needsDisplay = true }
     }
     var shouldFocusOnMoveToWindow = false
     var onFocusChanged: ((Bool) -> Void)?
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(NSSize(width: max(newSize.width, 0), height: max(newSize.height, 0)))
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
