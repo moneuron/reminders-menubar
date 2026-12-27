@@ -17,13 +17,13 @@ extension EKReminderPriority {
     var title: String {
         switch self {
         case .high:
-            rmbLocalized(.editReminderPriorityHighOption)
+            "High"
         case .medium:
-            rmbLocalized(.editReminderPriorityMediumOption)
+            "Medium"
         case .low:
-            rmbLocalized(.editReminderPriorityLowOption)
+            "Low"
         default:
-            rmbLocalized(.editReminderPriorityNoneOption)
+            "None"
         }
     }
 }

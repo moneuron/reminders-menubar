@@ -10,30 +10,30 @@ enum ReminderInterval: String, Codable, CaseIterable {
     var sectionTitle: String {
         switch self {
         case .due:
-            return rmbLocalized(.upcomingRemindersDueSectionTitle)
+            return "Due"
         case .today:
-            return rmbLocalized(.upcomingRemindersTodaySectionTitle)
+            return "Today"
         case .week:
-            return rmbLocalized(.upcomingRemindersInAWeekSectionTitle)
+            return "In a Week"
         case .month:
-            return rmbLocalized(.upcomingRemindersInAMonthSectionTitle)
+            return "In a Month"
         case .all:
-            return rmbLocalized(.upcomingRemindersScheduledSectionTitle)
+            return "Scheduled"
         }
     }
 
     var filterOption: String {
         switch self {
         case .due:
-            return rmbLocalized(.upcomingRemindersDueFilterOption)
+            return "Due"
         case .today:
-            return rmbLocalized(.upcomingRemindersTodayFilterOption)
+            return "Today"
         case .week:
-            return rmbLocalized(.upcomingRemindersInAWeekFilterOption)
+            return "In a Week"
         case .month:
-            return rmbLocalized(.upcomingRemindersInAMonthFilterOption)
+            return "In a Month"
         case .all:
-            return rmbLocalized(.upcomingRemindersAllFilterOption)
+            return "All"
         }
     }
 

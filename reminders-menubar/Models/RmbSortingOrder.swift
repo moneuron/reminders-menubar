@@ -6,22 +6,22 @@ enum RmbSortingOrder: String, Codable, CaseIterable {
     var title: String {
         switch self {
         case .defaultOrder:
-            return rmbLocalized(.reminderSortingDefaultOrderOption)
+            return "Default"
         case .newestFirst:
-            return rmbLocalized(.reminderSortingNewestFirstOption)
+            return "Newest first"
         case .oldestFirst:
-            return rmbLocalized(.reminderSortingOldestFirstOption)
+            return "Oldest first"
         }
     }
 
     var note: String {
         switch self {
         case .defaultOrder:
-            return rmbLocalized(.reminderSortingDefaultOrderNote)
+            return "Matches the order displayed in Apple Reminders."
         case .newestFirst:
-            return rmbLocalized(.reminderSortingNewestFirstNote)
+            return "Sorts reminders by creation or completion date, most recent first."
         case .oldestFirst:
-            return rmbLocalized(.reminderSortingOldestFirstNote)
+            return "Sorts reminders by creation or completion date, oldest first."
         }
     }
 }

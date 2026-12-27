@@ -8,7 +8,7 @@ struct GeneralSettingsTab: View {
         Form {
             SettingsSection {
                 Toggle(
-                    rmbLocalized(.launchAtLoginOption),
+                    "Launch at login",
                     isOn: Binding(
                         get: { launchAtLoginService.isEnabled },
                         set: { launchAtLoginService.setEnabled($0) }
@@ -21,7 +21,7 @@ struct GeneralSettingsTab: View {
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.appColorSchemeSettingsLabel)) {
+            SettingsSection("Color scheme:") {
                 Picker(String(""), selection: $userPreferences.rmbColorScheme) {
                     Text(RmbColorScheme.system.title).tag(RmbColorScheme.system)
                     Divider()
@@ -32,7 +32,7 @@ struct GeneralSettingsTab: View {
                 .labelsHidden()
 
                 Toggle(
-                    rmbLocalized(.appAppearanceReduceTransparencyOption),
+                    "Reduce transparency",
                     isOn: Binding(
                         get: { !userPreferences.preferTransparentBackground || userPreferences.reduceTransparency },
                         set: { userPreferences.preferTransparentBackground = !$0 }
@@ -43,61 +43,8 @@ struct GeneralSettingsTab: View {
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.popoverSizeSettingsLabel)) {
-                Button(action: {
-                    let defaultSize = MainPopoverSizing.defaultSize
-                    AppDelegate.shared.setMainPopoverSize(size: defaultSize, persist: true)
-                }) {
-                    Text(rmbLocalized(.popoverSizeResetToDefaultButton))
-                }
-            }
-
-            SettingsDivider()
-
-            SettingsSection(rmbLocalized(.preferredLanguageSettingsLabel)) {
-                Picker(String(""), selection: Binding(
-                    get: { userPreferences.preferredLanguage ?? "" },
-                    set: { newValue in
-                        userPreferences.preferredLanguage = newValue.isEmpty ? nil : newValue
-                    }
-                )) {
-                    Text(rmbLocalized(.preferredLanguageSystemSettingsOption))
-                        .tag("")
-                    Divider()
-                    ForEach(rmbAvailableLocales(), id: \.identifier) { locale in
-                        Text(locale.name)
-                            .tag(locale.identifier)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-            }
-
-            SettingsSection(rmbLocalized(.timeFormatSettingsLabel)) {
-                Picker(String(""), selection: $userPreferences.timeFormatIs24Hour) {
-                    Text(rmbLocalized(.timeFormat12HourOption)).tag(false)
-                    Text(rmbLocalized(.timeFormat24HourOption)).tag(true)
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-            }
-
-            SettingsSection(rmbLocalized(.firstWeekdaySettingsLabel)) {
-                Picker(String(""), selection: $userPreferences.firstWeekday) {
-                    Text(rmbLocalized(.firstWeekdaySystemOption)).tag(Int?.none)
-                    Divider()
-                    ForEach(Array(rmbWeekdaySymbols().enumerated()), id: \.element) { index, weekday in
-                        Text(weekday).tag(Optional(index + 1))
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-            }
-
-            SettingsDivider()
-
             SettingsSection {
-                Button(rmbLocalized(.reloadRemindersDataButton)) {
+                Button("Reload data") {
                     NotificationCenter.default.post(name: .remindersDataShouldUpdate, object: nil)
                 }
             }
@@ -114,16 +61,14 @@ struct GeneralSettingsTab: View {
     @ViewBuilder private var launchAtLoginStatusNote: some View {
         switch launchAtLoginService.status {
         case .requiresApproval:
-            Text(rmbLocalized(.launchAtLoginApprovalRequiredNote))
+            Text("Approval is required in System Settings before the app can launch at login.")
                 .modifier(SettingsNoteStyle())
 
-            if #available(macOS 13.0, *) {
-                Button(rmbLocalized(.openLoginItemsSettingsButton)) {
-                    launchAtLoginService.openSystemSettings()
-                }
+            Button("Open login items settings") {
+                launchAtLoginService.openSystemSettings()
             }
         case .unavailable:
-            Text(rmbLocalized(.launchAtLoginUnavailableNote))
+            Text("The app's login item couldn’t be found. This usually means the app wasn’t installed correctly or is not in the Applications folder.")
                 .modifier(SettingsNoteStyle())
         case .enabled, .disabled:
             EmptyView()

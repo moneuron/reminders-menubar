@@ -65,7 +65,7 @@ struct ReminderRecurrenceEditView: View {
         }
         .frame(height: 20)
 
-        Text(rmbLocalized(.reminderRecurrenceCustomNote))
+        Text("Remove custom repeat to choose a standard option.")
             .font(.system(size: 10))
             .foregroundColor(.secondary)
             .padding(.leading, 26)

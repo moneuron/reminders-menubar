@@ -19,13 +19,13 @@ enum ReminderCopyService {
         let sampleDate = Calendar.current.date(bySettingHour: 15, minute: 0, second: 0, of: tomorrow) ?? tomorrow
 
         let sampleVariables: [CopyProperty: String] = [
-            .title: rmbLocalized(.copySampleTitle),
-            .notes: rmbLocalized(.copySampleNotes),
+            .title: "Buy groceries",
+            .notes: "Check the recipe for quantities",
             .date: sampleDate.absoluteDateDescription(withTime: true),
             .priority: priorityLabel(for: .high),
-            .list: rmbLocalized(.copySampleList),
+            .list: "Shopping",
             .url: "https://example.com/recipe",
-            .tags: rmbLocalized(.copySampleTags)
+            .tags: "#groceries #shopping"
         ]
 
         return buildFormattedText(

@@ -170,7 +170,7 @@ struct ReminderEditView: View {
     @ViewBuilder
     private func titleAndNotesSection() -> some View {
         RmbHighlightedTextField(
-            placeholder: rmbLocalized(.editReminderTitleTextFieldPlaceholder),
+            placeholder: "Title",
             text: $rmbReminder.title,
             highlightedTexts: rmbReminder.highlightedTexts,
             textContainerDynamicHeight: $titleTextFieldDynamicHeight,
@@ -196,7 +196,7 @@ struct ReminderEditView: View {
         .frame(height: titleTextFieldDynamicHeight)
 
         RmbHighlightedTextField(
-            placeholder: rmbLocalized(.editReminderNotesTextFieldPlaceholder),
+            placeholder: "Notes",
             text: Binding($rmbReminder.notes, replacingNilWith: ""),
             textContainerDynamicHeight: $notesTextFieldDynamicHeight,
             allowsLineBreaks: true,
@@ -219,7 +219,7 @@ struct ReminderEditView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 if externalLinks.isEmpty {
-                    Text(rmbLocalized(.editReminderExternalLinksViewOnlyLabel))
+                    Text("External links")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 } else {
@@ -297,7 +297,7 @@ struct ReminderEditView: View {
                 confirmAction()
             } label: {
                 HStack {
-                    Text(rmbLocalized(.reminderEditPopoverSaveButton))
+                    Text("Save")
                     Text(String("⏎"))
                         .font(.footnote)
                 }
@@ -342,7 +342,7 @@ struct ReminderEditView: View {
             HStack(spacing: 4) {
                 Image(rmbSymbol: isCopied ? .checkmark : .docOnDoc)
                     .frame(width: 24, height: 24)
-                Text(isCopied ? rmbLocalized(.copiedToastMessage) : rmbLocalized(.copyReminderButton))
+                Text(isCopied ? "Copied" : "Copy")
                     .padding(.trailing, 6)
             }
             .foregroundColor(

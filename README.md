@@ -14,7 +14,6 @@
     <a href="#installation">Installation</a> •
     <a href="#permission-request">Permission Request</a> •
     <a href="#contributing">Contributing</a> •
-    <a href="#languages">Languages</a> •
     <a href="#license">License</a>
   </p>
 </div>
@@ -55,7 +54,7 @@
 
 ## Installation
 
-*Reminders MenuBar requires macOS Monterey 12 or later.*
+*Reminders MenuBar requires macOS 26 or later.*
 
 ### Homebrew
 
@@ -74,7 +73,7 @@ Direct downloads are available on the [releases page](https://github.com/Damasce
 
 ## Permission Request
 
-Reminders MenuBar uses [EKEventStore](https://developer.apple.com/documentation/eventkit/ekeventstore) to access reminders on macOS (which are available in Apple Reminders and can be synced through iCloud). On first use, the app should request permission to access reminders as shown in the image below. Also, in *System Settings > Privacy & Security > Reminders* it is possible to manage this permission. [Click here if you are using *OpenCore Legacy Patcher*](docs/fix-for-opencore-legacy-patcher.md).
+Reminders MenuBar uses [EKEventStore](https://developer.apple.com/documentation/eventkit/ekeventstore) to access reminders on macOS (which are available in Apple Reminders and can be synced through iCloud). On first use, the app should request permission to access reminders as shown in the image below. Also, in *System Settings > Privacy & Security > Reminders* it is possible to manage this permission.
 
 <div>
   <img
@@ -87,12 +86,6 @@ Reminders MenuBar uses [EKEventStore](https://developer.apple.com/documentation/
 ## Contributing
 
 Feel free to share, open issues and contribute to this project! :heart:
-
-## Languages
-
-🇺🇸 English • 🇧🇷 Brazilian Portuguese • 🇨🇳 Chinese (Simplified and Traditional) • 🇨🇿 Czech • 🇳🇱 Dutch • 🇵🇭 Filipino • 🇫🇷 French • 🇩🇪 German • 🇮🇩 Indonesian • 🇮🇹 Italian • 🇯🇵 Japanese • 🇰🇷 Korean • 🇵🇱 Polish • 🇷🇺 Russian • 🇸🇰 Slovak • 🇲🇽 Spanish (Latin America) • 🇹🇷 Turkish • 🇺🇦 Ukrainian • 🇻🇳 Vietnamese
-
-[▶︎ Click here to learn how to add new languages :globe_with_meridians:](docs/adding-new-languages.md)
 
 ## License
 

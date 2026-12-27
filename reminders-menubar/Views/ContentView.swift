@@ -24,7 +24,6 @@ struct ContentView: View {
                 noFilterContent
             }
         }
-        .overlay(PopoverResizeHandleView().padding(4), alignment: .bottomTrailing)
         .modifier(RmbBackgroundModifier())
         .preferredColorScheme(userPreferences.rmbColorScheme.colorScheme)
         .environment(\.appHasPopoverOpen, $appHasPopoverOpen)
@@ -149,7 +148,7 @@ struct ContentView: View {
     @ViewBuilder private var recentRemindersContent: some View {
         List {
             Section(header: CalendarTitle(
-                title: rmbLocalized(.recentRemindersSectionTitle),
+                title: "Recent Reminders",
                 color: .rmbColor(.recentSectionTitle),
                 accessories: {
                     Image(rmbSymbol: .recentReminders)
@@ -172,7 +171,7 @@ struct ContentView: View {
                         if userPreferences.filterUpcomingRemindersByCalendar {
                             CalendarTitleIndicator(
                                 symbol: .filterCircle,
-                                helpText: rmbLocalized(.upcomingRemindersFilterByCalendarEnabledHelp)
+                                helpText: "Upcoming reminders filtered by selected lists"
                             )
                         }
                     }
@@ -190,14 +189,16 @@ struct ContentView: View {
                         if case .tag = section, userPreferences.filterTagRemindersByCalendar {
                             CalendarTitleIndicator(
                                 symbol: .filterCircle,
-                                helpText: rmbLocalized(.tagRemindersFilterByCalendarEnabledHelp)
+                                helpText: "Tag reminders filtered by selected lists"
                             )
                         }
                         let hiddenCount = section.hiddenUpcomingReminderCount
                         if hiddenCount > 0 {
                             CalendarTitleIndicator(
                                 symbol: .calendar,
-                                helpText: rmbLocalized(.hiddenUpcomingRemindersInListHelp, arguments: hiddenCount),
+                                helpText: hiddenCount == 1
+                                    ? "1 reminder hidden, shown in Upcoming reminders"
+                                    : "\(hiddenCount) reminders hidden, shown in Upcoming reminders",
                                 text: "+\(hiddenCount)"
                             )
                         }
@@ -237,15 +238,10 @@ struct ReminderListModifier<V: Equatable>: ViewModifier {
 
 struct ListSectionModifier: ViewModifier {
     func body(content: Content) -> some View {
-        let base = content
+        content
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
             .padding(.horizontal, 6)
-
-        if #available(macOS 13.0, *) {
-            base.listRowSeparator(.hidden)
-        } else {
-            base
-        }
+            .listRowSeparator(.hidden)
     }
 }
 

@@ -1,9 +1,6 @@
 import SwiftUI
 
 struct AboutSettingsTab: View {
-    // NOTE: Observing userPreferences triggers body re-evaluation when language changes.
-    @ObservedObject var userPreferences = UserPreferences.shared
-
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
@@ -14,16 +11,12 @@ struct AboutSettingsTab: View {
                 Text(AppConstants.appName)
                     .font(.system(size: 28))
 
-                Text(rmbLocalized(.appVersionDescription, arguments: AppConstants.displayVersion))
+                Text("Version \(AppConstants.displayVersion)")
                     .font(.callout)
                     .foregroundColor(.secondary)
                     .padding(.top, 12)
 
-                Text(rmbLocalized(
-                    .remindersMenuBarAppAboutDescription,
-                    arguments: AppConstants.appName,
-                    "GNU General Public License v3.0"
-                ))
+                Text("\(AppConstants.appName) is an open source software licensed under the terms of the \("GNU General Public License v3.0").")
                 .font(.system(size: 11))
                 .padding(.trailing, 24)
                 .foregroundColor(.secondary)
@@ -36,13 +29,7 @@ struct AboutSettingsTab: View {
                             NSWorkspace.shared.open(url)
                         }
                     }) {
-                        Text(rmbLocalized(.seeMoreOnGitHubButton))
-                    }
-
-                    Button(action: {
-                        UpdateController.shared.checkForUpdates()
-                    }) {
-                        Text(rmbLocalized(.checkForUpdatesButton))
+                        Text("See more on GitHub")
                     }
                 }
                 .padding(.top, 16)

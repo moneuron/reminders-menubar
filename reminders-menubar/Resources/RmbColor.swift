@@ -25,20 +25,17 @@ enum RmbColor {
     var color: Color {
         switch self {
         case .backgroundTheme(let isTransparent):
-            return adaptiveColor(
-                "backgroundTheme",
-                isTransparent: isTransparent
-            )
+            return isTransparent
+                ? LegacyThemeColors.backgroundTheme.opacity(0.3)
+                : LegacyThemeColors.backgroundTheme
         case .textFieldBackground(let isTransparent):
-            return adaptiveColor(
-                "textFieldBackground",
-                isTransparent: isTransparent,
-                transparentVariant: "textFieldBackgroundTransparent"
-            )
+            return isTransparent
+                ? LegacyThemeColors.textFieldBackgroundTransparent
+                : LegacyThemeColors.textFieldBackground
         case .buttonHover:
-            return Color("buttonHover")
+            return LegacyThemeColors.buttonHover
         case .borderContrast:
-            return Color("borderContrast")
+            return LegacyThemeColors.borderContrast
         case .tagHighlight:
             return .purple
         case .dateHighlight:
@@ -72,21 +69,5 @@ enum RmbColor {
 
     var nsColor: NSColor {
         NSColor(color)
-    }
-
-    private func adaptiveColor(
-        _ name: String,
-        isTransparent: Bool,
-        transparentVariant: String? = nil
-    ) -> Color {
-        guard isTransparent else {
-            return Color(name)
-        }
-
-        if let transparentVariant {
-            return Color(transparentVariant)
-        }
-
-        return Color(name).opacity(0.3)
     }
 }

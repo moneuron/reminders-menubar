@@ -13,13 +13,13 @@ extension EKRecurrenceRule {
     var title: String {
         switch frequency {
         case .daily:
-            return rmbLocalized(.reminderRecurrenceDailyLabel, arguments: interval)
+            return interval == 1 ? "Daily" : "Every \(interval) days"
         case .weekly:
-            return rmbLocalized(.reminderRecurrenceWeeklyLabel, arguments: interval)
+            return interval == 1 ? "Weekly" : "Every \(interval) weeks"
         case .monthly:
-            return rmbLocalized(.reminderRecurrenceMonthlyLabel, arguments: interval)
+            return interval == 1 ? "Monthly" : "Every \(interval) months"
         case .yearly:
-            return rmbLocalized(.reminderRecurrenceYearlyLabel, arguments: interval)
+            return interval == 1 ? "Yearly" : "Every \(interval) years"
         @unknown default:
             return ""
         }

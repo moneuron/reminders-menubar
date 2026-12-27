@@ -1,7 +1,6 @@
 import Combine
 import SwiftUI
 
-@available(macOS 14.0, *)
 @MainActor
 final class SettingsOpenerBridge {
     private enum State {
@@ -66,7 +65,6 @@ final class SettingsOpenerBridge {
     }
 }
 
-@available(macOS 14.0, *)
 struct SettingsOpenerView: View {
     @Environment(\.openSettings) private var openSettings
     @State private var isOpeningSettings = false

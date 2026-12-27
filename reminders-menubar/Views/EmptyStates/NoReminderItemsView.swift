@@ -12,15 +12,15 @@ struct NoReminderItemsView: View {
         var message: String {
             switch self {
             case .allItemsCompleted:
-                return rmbLocalized(.emptyListAllItemsCompletedMessage)
+                return "All items completed"
             case .noUpcomingReminders:
-                return rmbLocalized(.emptyListNoUpcomingRemindersMessage)
+                return "No upcoming reminders"
             case .noRecentReminders:
-                return rmbLocalized(.emptyListNoRecentRemindersMessage)
+                return "No recent reminders"
             case .noSearchQuery:
-                return rmbLocalized(.emptyListSearchNoQueryMessage)
+                return "Type to search reminders"
             case .noSearchResults:
-                return rmbLocalized(.emptyListSearchNoResultsMessage)
+                return "No results found"
             }
         }
     }

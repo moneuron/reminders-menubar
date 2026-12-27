@@ -11,7 +11,7 @@ struct RecentRemindersContent: View {
             if let recentReminders = remindersData.recentReminders {
                 mainRecentRemindersContent(recentReminders)
             } else {
-                ReminderLoadingView(message: rmbLocalized(.recentRemindersLoadingMessage))
+                ReminderLoadingView(message: "Loading reminders…")
             }
         }
         .onChange(of: remindersData.recentReminders) { _ in

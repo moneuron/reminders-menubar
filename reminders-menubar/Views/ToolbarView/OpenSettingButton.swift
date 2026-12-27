@@ -10,7 +10,7 @@ struct OpenSettingButton: View {
             }
         }
         .modifier(ToolbarButtonModifier())
-        .help(rmbLocalized(.settingsButtonHelp))
+        .help("Settings")
     }
 }
 

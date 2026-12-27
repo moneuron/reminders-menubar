@@ -109,11 +109,11 @@ class MenuBarPreviewService {
 
         let prefix: String
         if !reminder.hasTime {
-            prefix = rmbLocalized(.menuBarPreviewTodayPrefix)
+            prefix = "Today"
         } else {
             let secondsUntilDue = dueDate.timeIntervalSince(now)
             if secondsUntilDue <= 0 {
-                prefix = rmbLocalized(.menuBarPreviewNowPrefix)
+                prefix = "Now"
             } else {
                 prefix = formatTimePrefix(seconds: secondsUntilDue)
             }

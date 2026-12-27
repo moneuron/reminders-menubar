@@ -27,7 +27,7 @@ struct ReminderTagsEditView: View {
 
                         TagTextField(
                             text: $newTagText,
-                            placeholder: rmbLocalized(.editReminderTagsTextFieldPlaceholder),
+                            placeholder: "Add tag",
                             onCommit: commitTag,
                             onCommitEmpty: onCommitEmpty,
                             onDeleteBackward: onRemoveLastTag,

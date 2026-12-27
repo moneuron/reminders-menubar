@@ -33,12 +33,12 @@ struct RmbDatePicker: NSViewRepresentable {
         picker.datePickerElements = displayedComponents
         picker.action = #selector(Coordinator.onValueChange(_:))
         picker.target = context.coordinator
-        picker.locale = rmbDateTimeFormattedLocale()
+        picker.locale = Locale.autoupdatingCurrent
         return picker
     }
 
     func updateNSView(_ picker: NSDatePicker, context: Context) {
-        picker.locale = rmbDateTimeFormattedLocale()
+        picker.locale = Locale.autoupdatingCurrent
         picker.dateValue = selection
     }
 

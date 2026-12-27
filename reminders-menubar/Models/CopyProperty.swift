@@ -28,19 +28,19 @@ enum CopyProperty: String, Codable, CaseIterable {
     var displayName: String {
         switch self {
         case .title:
-            return rmbLocalized(.copyPropertyTitle)
+            return "Title"
         case .notes:
-            return rmbLocalized(.copyPropertyNotes)
+            return "Notes"
         case .date:
-            return rmbLocalized(.copyPropertyDate)
+            return "Date"
         case .url:
-            return rmbLocalized(.copyPropertyUrl)
+            return "URL"
         case .tags:
-            return rmbLocalized(.copyPropertyTags)
+            return "Tags"
         case .priority:
-            return rmbLocalized(.copyPropertyPriority)
+            return "Priority"
         case .list:
-            return rmbLocalized(.copyPropertyList)
+            return "List"
         }
     }
 }

@@ -13,7 +13,7 @@ struct SearchRemindersButton: View {
         }
         .keyboardShortcut("f", modifiers: .command)
         .modifier(ToolbarButtonModifier(isActive: remindersData.showingSearch))
-        .help(rmbLocalized(.searchRemindersButtonHelp))
+        .help("Search reminders")
     }
 }
 

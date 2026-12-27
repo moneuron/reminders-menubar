@@ -14,41 +14,27 @@ final class RightClickMenuHelper: NSObject {
         let menu = NSMenu()
 
         menu.addItem(makeMenuItem(
-            title: rmbLocalized(.reloadRemindersDataButton),
+            title: "Reload data",
             action: #selector(reloadData),
             systemSymbolName: "arrow.clockwise"
         ))
 
         menu.addItem(.separator())
 
-        if UpdateController.shared.isOutdated {
-            menu.addItem(makeMenuItem(
-                title: rmbLocalized(.updateAvailableNoticeButton),
-                action: #selector(showUpdate),
-                systemSymbolName: "arrow.down.circle"
-            ))
-        } else {
-            menu.addItem(makeMenuItem(
-                title: rmbLocalized(.checkForUpdatesButton),
-                action: #selector(checkForUpdates),
-                systemSymbolName: "arrow.down.circle"
-            ))
-        }
-
         menu.addItem(makeMenuItem(
-            title: rmbLocalized(.appSettingsButton),
+            title: "Settings…",
             action: #selector(openSettingsAction),
             systemSymbolName: "gearshape"
         ))
 
         menu.addItem(makeMenuItem(
-            title: rmbLocalized(.appAboutButton),
+            title: "About",
             action: #selector(openAbout),
             systemSymbolName: "info.circle"
         ))
 
         menu.addItem(makeMenuItem(
-            title: rmbLocalized(.appQuitButton),
+            title: "Quit",
             action: #selector(quitApp),
             systemSymbolName: "xmark.rectangle"
         ))
@@ -83,14 +69,6 @@ final class RightClickMenuHelper: NSObject {
 
     @objc private func openSettingsAction() {
         NSApp.openAppSettings()
-    }
-
-    @objc private func checkForUpdates() {
-        UpdateController.shared.checkForUpdates()
-    }
-
-    @objc private func showUpdate() {
-        UpdateController.shared.showUpdate()
     }
 
     @objc private func openAbout() {

@@ -11,22 +11,12 @@ class RemindersService {
     private let eventStore = EKEventStore()
     
     var isAuthorized: Bool {
-        if #available(macOS 14.0, *) {
-            return EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
-        } else {
-            return EKEventStore.authorizationStatus(for: .reminder) == .authorized
-        }
+        EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
     }
     
     func requestAccess(completion: @escaping (Bool, String?) -> Void) {
-        if #available(macOS 14.0, *) {
-            eventStore.requestFullAccessToReminders { granted, error in
-                completion(granted, error?.localizedDescription)
-            }
-        } else {
-            eventStore.requestAccess(to: .reminder) { granted, error in
-                completion(granted, error?.localizedDescription)
-            }
+        eventStore.requestFullAccessToReminders { granted, error in
+            completion(granted, error?.localizedDescription)
         }
     }
     
@@ -166,9 +156,7 @@ class RemindersService {
     func save(reminder: EKReminder, tags: [Tag], isFlagged: Bool, isUrgent: Bool) {
         save(reminder: reminder)
         reminder.updateTags(tags)
-        if #available(macOS 26, *) {
-            reminder.updateUrgent(isUrgent)
-        }
+        reminder.updateUrgent(isUrgent)
         reminder.updateFlagged(isFlagged)
     }
     

@@ -152,7 +152,6 @@ extension EKReminder {
 
     // NOTE: This is a workaround to access the urgent state of a reminder.
     // This property is not accessible through the conventional API.
-    @available(macOS 26, *)
     var isUrgent: Bool {
         guard let backingObject = reminderBackingObject else { return false }
         return performPrivateBoolGetter("isUrgentStateEnabledForCurrentUser", on: backingObject)
@@ -272,7 +271,6 @@ extension EKReminder {
 
     // NOTE: This is a workaround to set the urgent state of a reminder.
     // This property is not accessible through the conventional API.
-    @available(macOS 26, *)
     func updateUrgent(_ newValue: Bool) {
         guard isUrgent != newValue else { return }
 

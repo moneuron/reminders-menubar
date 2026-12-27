@@ -46,13 +46,7 @@ enum RmbSymbol {
     var name: String {
         switch self {
         case .recentReminders:
-            if #available(macOS 15, *) {
-                return "clock.arrow.trianglehead.counterclockwise.rotate.90"
-            } else if #available(macOS 13, *) {
-                return "clock.arrow.circlepath"
-            } else {
-                return "clock"
-            }
+            return "clock.arrow.trianglehead.counterclockwise.rotate.90"
         case .alarm:
             return "alarm"
         case .flag:
@@ -60,17 +54,9 @@ enum RmbSymbol {
         case .flagFill:
             return "flag.fill"
         case .priorityHigh:
-            if #available(macOS 13, *) {
-                return "exclamationmark.3"
-            } else {
-                return "exclamationmark"
-            }
+            return "exclamationmark.3"
         case .priorityMedium:
-            if #available(macOS 13, *) {
-                return "exclamationmark.2"
-            } else {
-                return "exclamationmark"
-            }
+            return "exclamationmark.2"
         case .priorityLow:
             return "exclamationmark"
         case .menubarRectangle:
@@ -110,11 +96,7 @@ enum RmbSymbol {
         case .keyboard:
             return "keyboard"
         case .circleFilled:
-            if #available(macOS 13, *) {
-                return "circle.inset.filled"
-            } else {
-                return "largecircle.fill.circle"
-            }
+            return "circle.inset.filled"
         case .filterCircle:
             return "line.horizontal.3.decrease.circle"
         case .link:
@@ -136,11 +118,7 @@ enum RmbSymbol {
         case .safari:
             return "safari"
         case .textBelowFolder:
-            if #available(macOS 13, *) {
-                return "text.below.folder"
-            } else {
-                return "folder"
-            }
+            return "text.below.folder"
         case .tray:
             return "tray"
         case .trash:

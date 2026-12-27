@@ -19,11 +19,11 @@ enum RmbColorScheme: String, CaseIterable {
     var title: String {
         switch self {
         case .system:
-            return rmbLocalized(.appAppearanceColorSystemModeOption)
+            return "System appearance"
         case .light:
-            return rmbLocalized(.appAppearanceColorLightModeOption)
+            return "Light mode"
         case .dark:
-            return rmbLocalized(.appAppearanceColorDarkModeOption)
+            return "Dark mode"
         }
     }
 }

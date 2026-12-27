@@ -5,7 +5,7 @@ struct SectionsSettingsTab: View {
 
     var body: some View {
         Form {
-            SettingsSection(rmbLocalized(.upcomingRemindersSettingsLabel)) {
+            SettingsSection("Upcoming:") {
                 Picker(String(""), selection: $userPreferences.upcomingRemindersInterval) {
                     ForEach(ReminderInterval.allCases, id: \.self) { interval in
                         Text(interval.filterOption).tag(interval)
@@ -15,23 +15,23 @@ struct SectionsSettingsTab: View {
                 .labelsHidden()
 
                 Toggle(
-                    rmbLocalized(.showUpcomingRemindersSettingsOption),
+                    "Show upcoming reminders section",
                     isOn: $userPreferences.showUpcomingReminders
                 )
 
                 Toggle(
-                    rmbLocalized(.hideUpcomingRemindersFromListsOption),
+                    "Hide upcoming reminders in other lists",
                     isOn: $userPreferences.hideUpcomingRemindersFromLists
                 )
 
                 Toggle(
-                    rmbLocalized(.showUpcomingReminderListNameOption),
+                    "Show calendar list name for upcoming reminders",
                     isOn: $userPreferences.showUpcomingReminderListName
                 )
 
                 Toggle(isOn: $userPreferences.filterUpcomingRemindersByCalendar) {
                     HStack {
-                        Text(rmbLocalized(.filterUpcomingRemindersByCalendarOption))
+                        Text("Filter by selected calendar lists")
                         Image(rmbSymbol: .filterCircle)
                     }
                 }
@@ -39,15 +39,15 @@ struct SectionsSettingsTab: View {
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.tagRemindersSettingsLabel)) {
+            SettingsSection("Tag lists:") {
                 Toggle(
-                    rmbLocalized(.showTagsBeforeCalendarsOption),
+                    "Show tag lists before calendar lists",
                     isOn: $userPreferences.showTagsBeforeCalendars
                 )
 
                 Toggle(isOn: $userPreferences.filterTagRemindersByCalendar) {
                     HStack {
-                        Text(rmbLocalized(.filterTagRemindersByCalendarOption))
+                        Text("Filter by selected calendar lists")
                         Image(rmbSymbol: .filterCircle)
                     }
                 }
@@ -55,7 +55,7 @@ struct SectionsSettingsTab: View {
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.reminderSortingSettingsLabel)) {
+            SettingsSection("Sorting:") {
                 Picker(String(""), selection: $userPreferences.reminderSortingOrder) {
                     ForEach(RmbSortingOrder.allCases, id: \.self) { sortingOrder in
                         Text(sortingOrder.title).tag(sortingOrder)
@@ -68,16 +68,16 @@ struct SectionsSettingsTab: View {
                     .modifier(SettingsNoteStyle())
 
                 Toggle(
-                    rmbLocalized(.reminderSortingDueDateOnTopOption),
+                    "Show reminders with due date on top",
                     isOn: $userPreferences.showRemindersWithDueDateOnTop
                 )
 
-                Text(rmbLocalized(.reminderSortingDueDateOnTopNote))
+                Text("When enabled, reminders with a due date are always shown first, sorted by date. Other sorting options apply only to undated reminders.")
                     .modifier(SettingsNoteStyle())
                     .padding(.leading, 20)
 
                 Toggle(
-                    rmbLocalized(.reminderSortingByFlagAndPriorityOption),
+                    "Show flagged and higher priority first",
                     isOn: $userPreferences.sortRemindersByFlagAndPriority
                 )
             }

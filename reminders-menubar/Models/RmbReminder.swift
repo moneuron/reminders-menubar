@@ -56,10 +56,7 @@ struct RmbReminder {
             return isUrgent
         }
 
-        if #available(macOS 26, *) {
-            return isUrgent != originalReminder.isUrgent
-        }
-        return false
+        return isUrgent != originalReminder.isUrgent
     }
 
     var hasPrivateApiChanges: Bool {
@@ -76,9 +73,7 @@ struct RmbReminder {
             updateTextDateResult(with: newValue)
             updateTextCalendarResult(with: newValue)
             updateTextPriorityResult(with: newValue)
-            if #available(macOS 26, *) {
-                updateTextUrgentResult(with: newValue)
-            }
+            updateTextUrgentResult(with: newValue)
             updateTextFlaggedResult(with: newValue)
             updateTextTagResults(with: newValue)
         }
@@ -136,10 +131,7 @@ struct RmbReminder {
         recurrence = RmbRecurrenceOption(from: reminder.recurrenceRules)
         priority = reminder.ekPriority
         isFlagged = reminder.isFlagged
-        isUrgent = false
-        if #available(macOS 26, *) {
-            isUrgent = reminder.isUrgent
-        }
+        isUrgent = reminder.isUrgent
         calendar = reminder.calendar
         calendarFallback = reminder.calendar
         tags = reminder.ekTags
@@ -367,7 +359,6 @@ struct RmbReminder {
         textPriorityResult = priorityResult
     }
     
-    @available(macOS 26, *)
     private mutating func updateTextUrgentResult(with newTitle: String) {
         // NOTE: If urgent was set by the user then the UrgentParser should not be applied.
         if isUrgent && textUrgentResult.string.isEmpty {

@@ -5,7 +5,7 @@ struct ShowMoreRemindersButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(rmbLocalized(.showMoreRemindersButton))
+            Text("Show More")
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .center)
         }

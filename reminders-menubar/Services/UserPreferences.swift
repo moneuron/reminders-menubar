@@ -15,16 +15,12 @@ private enum PreferencesKeys {
     static let menuBarCounterType = "menuBarCounterType"
     static let filterMenuBarContentByCalendar = "filterMenuBarCountByCalendar"
     static let hideMenuBarIconWhenContentIsShown = "hideMenuBarIconWhenCounterIsShown"
-    static let preferredLanguage = "preferredLanguage"
     static let copyProperties = "copyProperties"
     static let copyIncludePropertyNames = "copyIncludePropertyNames"
-    static let mainPopoverSize = "mainPopoverSize"
     static let showUpcomingReminderListName = "showUpcomingReminderListName"
     static let showRemindersWithDueDateOnTop = "showRemindersWithDueDateOnTop"
     static let sortRemindersByFlagAndPriority = "sortRemindersByPriority"
     static let reminderSortingOrder = "reminderSortingOrder"
-    static let timeFormatIs24Hour = "timeFormatIs24Hour"
-    static let firstWeekday = "firstWeekday"
     static let showExternalLinksInReminderItem = "showExternalLinksInReminderItem"
     static let showNotesInReminderItem = "showNotesInReminderItem"
     static let menuBarReminderPreviewEnabled = "menuBarReminderPreviewEnabled"
@@ -402,52 +398,6 @@ class UserPreferences: ObservableObject {
     }() {
         didSet {
             UserPreferences.defaults.set(copyIncludePropertyNames, forKey: PreferencesKeys.copyIncludePropertyNames)
-        }
-    }
-
-    @Published var preferredLanguage: String? = {
-        return defaults.string(forKey: PreferencesKeys.preferredLanguage)
-    }() {
-        didSet {
-            UserPreferences.defaults.set(preferredLanguage, forKey: PreferencesKeys.preferredLanguage)
-        }
-    }
-
-    @Published var timeFormatIs24Hour: Bool = {
-        guard defaults.object(forKey: PreferencesKeys.timeFormatIs24Hour) != nil else {
-            // NOTE: "j" resolves to the locale's preferred hour format; containing "a" indicates 12-hour cycle
-            return DateFormatter
-                .dateFormat(fromTemplate: "j", options: 0, locale: Locale.current)?
-                .contains("a") == false
-        }
-        return defaults.bool(forKey: PreferencesKeys.timeFormatIs24Hour)
-    }() {
-        didSet {
-            UserPreferences.defaults.set(timeFormatIs24Hour, forKey: PreferencesKeys.timeFormatIs24Hour)
-        }
-    }
-
-    @Published var firstWeekday: Int? = {
-        let weekday = defaults.integer(forKey: PreferencesKeys.firstWeekday)
-        return (1...7).contains(weekday) ? weekday : nil
-    }() {
-        didSet {
-            UserPreferences.defaults.set(firstWeekday, forKey: PreferencesKeys.firstWeekday)
-        }
-    }
-
-    // This is intentionally not @Published; it is used for persistence and for driving the NSPopover size directly.
-    var mainPopoverSize: NSSize {
-        get {
-            guard let nsSizeData = UserPreferences.defaults.data(forKey: PreferencesKeys.mainPopoverSize),
-                  let nsSize = try? JSONDecoder().decode(NSSize.self, from: nsSizeData) else {
-                return MainPopoverSizing.defaultSize
-            }
-            return nsSize
-        }
-        set {
-            let nsSizeData = try? JSONEncoder().encode(newValue)
-            UserPreferences.defaults.set(nsSizeData, forKey: PreferencesKeys.mainPopoverSize)
         }
     }
 }

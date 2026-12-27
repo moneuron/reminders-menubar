@@ -31,19 +31,19 @@ enum RmbMenuBarPreviewTimeAhead: String, Codable, CaseIterable {
     var title: String {
         switch self {
         case .atTime:
-            return rmbLocalized(.menuBarPreviewTimeAheadAtTimeOption)
+            return "When due"
         case .oneMinute:
-            return rmbLocalized(.menuBarPreviewTimeAheadMinOption, arguments: 1)
+            return "1 minute"
         case .fiveMinutes:
-            return rmbLocalized(.menuBarPreviewTimeAheadMinOption, arguments: 5)
+            return "5 minutes"
         case .tenMinutes:
-            return rmbLocalized(.menuBarPreviewTimeAheadMinOption, arguments: 10)
+            return "10 minutes"
         case .fifteenMinutes:
-            return rmbLocalized(.menuBarPreviewTimeAheadMinOption, arguments: 15)
+            return "15 minutes"
         case .thirtyMinutes:
-            return rmbLocalized(.menuBarPreviewTimeAheadMinOption, arguments: 30)
+            return "30 minutes"
         case .oneHour:
-            return rmbLocalized(.menuBarPreviewTimeAheadHourOption, arguments: 1)
+            return "1 hour"
         }
     }
 }

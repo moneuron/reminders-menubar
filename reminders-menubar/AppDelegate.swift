@@ -7,20 +7,15 @@ struct RemindersMenuBar: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     var body: some Scene {
-        if #available(macOS 14.0, *) {
-            Window(String(""), id: "SettingsOpener") {
-                SettingsOpenerView()
-            }
-            .windowResizability(.contentSize)
-            .windowStyle(.hiddenTitleBar)
-            .defaultSize(width: 0, height: 0)
+        Window(String(""), id: "SettingsOpener") {
+            SettingsOpenerView()
         }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 0, height: 0)
 
         Settings {
             SettingsView()
-        }
-        .commands {
-            AppCommands()
         }
     }
 }
@@ -59,11 +54,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         AppDelegate.shared = self
-        LaunchAtLoginService.shared.migrateIfNeeded()
 
         configurePopover()
         configureMenuBarButton()
-        configureKeyboardShortcut()
         configureDidCloseNotification()
         configureDidShowNotification()
     }
@@ -79,7 +72,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func configurePopover() {
-        setMainPopoverSize(size: UserPreferences.shared.mainPopoverSize)
+        popover.contentSize = NSSize(width: 280, height: 460)
         popover.animates = false
         popover.behavior = .transient
 
@@ -129,12 +122,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusBarItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusBarItem.button?.action = #selector(handleStatusBarButtonAction)
     }
-    
-    private func configureKeyboardShortcut() {
-        KeyboardShortcutService.shared.action(for: .openRemindersMenuBar) { [weak self] in
-            self?.togglePopover()
-        }
-    }
 
     @objc private func handleStatusBarButtonAction() {
         guard let event = NSApp.currentEvent else { return }
@@ -175,46 +162,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showPopover(relativeTo button: NSStatusBarButton) {
-        if #available(macOS 14.0, *) {
-            NSApp.activate()
-        } else {
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        NSApp.activate()
 
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
-    }
-
-    // - MARK: Popover sizing
-
-    func setMainPopoverSize(size: NSSize, persist: Bool = false) {
-        let clampedSize = clampedMainPopoverSize(size: size)
-        popover.contentSize = clampedSize
-
-        if persist {
-            UserPreferences.shared.mainPopoverSize = clampedSize
-        }
-    }
-
-    private func mainScreenVisibleFrame() -> NSRect {
-        if let screen = statusBarItem.button?.window?.screen {
-            return screen.visibleFrame
-        }
-        return NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1_440, height: 900)
-    }
-
-    private func clampedMainPopoverSize(size: NSSize) -> NSSize {
-        let screenSize = mainScreenVisibleFrame()
-
-        let maxWidth = (screenSize.width - MainPopoverSizing.minWidthPadding)
-            .constrainedTo(min: MainPopoverSizing.minSize.width, max: MainPopoverSizing.maxSize.width)
-        let width = size.width.constrainedTo(min: MainPopoverSizing.minSize.width, max: maxWidth)
-
-        let maxHeight = (screenSize.height - MainPopoverSizing.minHeightPadding)
-            .constrainedTo(min: MainPopoverSizing.minSize.height, max: MainPopoverSizing.maxSize.height)
-        let height = size.height.constrainedTo(min: MainPopoverSizing.minSize.height, max: maxHeight)
-
-        return NSSize(width: width, height: height)
     }
 
     // - MARK: Fallback for popover open/close behavior
@@ -332,26 +283,20 @@ extension AppDelegate: NSAlertDelegate {
     
     private func presentNoAuthorizationAlert() {
         let alert = NSAlert()
-        alert.messageText = rmbLocalized(.appNoRemindersAccessAlertMessage, arguments: AppConstants.appName)
-        let reasonDescription = rmbLocalized(
-            .appNoRemindersAccessAlertReasonDescription,
-            arguments: AppConstants.appName
-        )
-        let actionDescription = rmbLocalized(
-            .appNoRemindersAccessAlertActionDescription,
-            arguments: AppConstants.appName
-        )
+        alert.messageText = "Access to Reminders is not enabled for \(AppConstants.appName)"
+        let reasonDescription = "\(AppConstants.appName) needs access to your reminders to work properly."
+        let actionDescription = "Grant permission in System Settings to use \(AppConstants.appName)."
         alert.informativeText = "\(reasonDescription)\n\(actionDescription)"
         if sharedAuthorizationErrorMessage != nil {
             alert.delegate = self
             alert.showsHelp = true
         }
         
-        alert.addButton(withTitle: rmbLocalized(.okButton))
-        alert.addButton(withTitle: rmbLocalized(.openSystemPreferencesButton))
-        alert.addButton(withTitle: rmbLocalized(.appQuitButton)).hasDestructiveAction = true
+        alert.addButton(withTitle: "Ok")
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Quit").hasDestructiveAction = true
         
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         let modalResponse = alert.runModal()
         switch modalResponse {
         case .alertSecondButtonReturn:
@@ -369,7 +314,7 @@ extension AppDelegate: NSAlertDelegate {
         let helpAlert = NSAlert()
         let errorDescription = sharedAuthorizationErrorMessage ?? "no error description"
         helpAlert.icon = NSImage(systemSymbolName: "calendar.badge.exclamationmark", accessibilityDescription: nil)
-        helpAlert.messageText = rmbLocalized(.appNoRemindersAccessAlertMessage, arguments: AppConstants.appName)
+        helpAlert.messageText = "Access to Reminders is not enabled for \(AppConstants.appName)"
         helpAlert.informativeText = "Authorization error: \(errorDescription)"
         helpAlert.runModal()
         

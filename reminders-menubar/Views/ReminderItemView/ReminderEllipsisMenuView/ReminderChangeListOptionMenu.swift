@@ -26,7 +26,7 @@ struct ReminderChangeListOptionMenu: View {
             } label: {
                 HStack {
                     Image(rmbSymbol: .folder)
-                    Text(rmbLocalized(.changeReminderListMenuOption))
+                    Text("List")
                 }
             }
         }

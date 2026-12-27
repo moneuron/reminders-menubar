@@ -6,11 +6,11 @@ struct NoFilterSelectedView: View {
             Image(rmbSymbol: .filterCircle)
                 .font(.title)
 
-            Text(rmbLocalized(.emptyListNoRemindersFilterTitle))
+            Text("No reminders to show")
                 .font(.headline)
                 .multilineTextAlignment(.center)
             
-            Text(rmbLocalized(.emptyListNoRemindersFilterMessage))
+            Text("Change the reminders filter options")
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
         }

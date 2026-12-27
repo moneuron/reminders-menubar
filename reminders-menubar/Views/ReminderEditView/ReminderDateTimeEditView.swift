@@ -8,7 +8,7 @@ struct ReminderDateTimeEditView: View {
     private var isTime: Bool { components == .time }
     private var pickerSymbol: RmbSymbol { isTime ? .clock : .calendar }
     private var addButtonText: String {
-        rmbLocalized(isTime ? .newReminderAddTimeButton : .newReminderAddDateButton)
+        isTime ? "Add Time" : "Add Date"
     }
 
     var body: some View {

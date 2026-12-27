@@ -22,7 +22,7 @@ struct FilterPanelContentView: View {
     // MARK: - Upcoming Reminders
 
     private var upcomingRemindersRow: some View {
-        SubmenuParentRow(title: rmbLocalized(.upcomingRemindersButton))
+        SubmenuParentRow(title: "Upcoming reminders")
             .modifier(SubmenuHoverBehavior(onEnter: {
                 FilterPanelController.shared.showSubmenu(
                     contentView: UpcomingSubmenuContent()
@@ -88,7 +88,7 @@ private struct UpcomingSubmenuContent: View {
             MenuSeparator()
 
             MenuRow(
-                text: Text(rmbLocalized(.upcomingRemindersNoneFilterOption)),
+                text: Text("None"),
                 isSelected: !userPreferences.showUpcomingReminders
             ) {
                 userPreferences.showUpcomingReminders = false

@@ -32,7 +32,7 @@ struct ReminderEllipsisMenuView: View {
         .frame(width: 16, height: 16)
         .padding(.top, 1)
         .padding(.trailing, 6)
-        .help(rmbLocalized(.remindersOptionsButtonHelp))
+        .help("Options for editing the reminder")
     }
 
     func copyReminderButton() -> some View {
@@ -41,7 +41,7 @@ struct ReminderEllipsisMenuView: View {
         }) {
             HStack {
                 Image(rmbSymbol: .docOnDoc)
-                Text(rmbLocalized(.copyReminderButton))
+                Text("Copy")
             }
         }
     }
@@ -52,7 +52,7 @@ struct ReminderEllipsisMenuView: View {
         }) {
             HStack {
                 Image(rmbSymbol: .pencil)
-                Text(rmbLocalized(.editReminderButton))
+                Text("Edit")
             }
         }
     }
@@ -63,7 +63,7 @@ struct ReminderEllipsisMenuView: View {
         }) {
             HStack {
                 Image(rmbSymbol: .trash)
-                Text(rmbLocalized(.removeReminderButton))
+                Text("Remove")
             }
         }
     }

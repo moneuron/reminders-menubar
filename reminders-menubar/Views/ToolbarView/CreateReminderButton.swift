@@ -21,7 +21,7 @@ struct CreateReminderButton: View {
         }
         .keyboardShortcut("n", modifiers: .command)
         .modifier(ConfirmButtonModifier())
-        .help(rmbLocalized(.newReminderButtonHelp))
+        .help("Create new reminder")
         .onReceive(
             NotificationCenter.default.publisher(
                 for: NSPopover.didCloseNotification,

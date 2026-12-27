@@ -12,7 +12,7 @@ struct SearchBarView: View {
 
             FocusableTextField(
                 text: $remindersData.searchText,
-                placeholder: rmbLocalized(.searchRemindersPlaceholder)
+                placeholder: "Search reminders"
             )
             .font(.body)
         }

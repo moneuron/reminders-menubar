@@ -32,19 +32,9 @@
 	<string>NSApplication</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>The App uses Apple Reminders as a source for lists and tasks. Access is required to view and edit reminders.</string>
-	<key>NSRemindersUsageDescription</key>
-	<string>The App uses Apple Reminders as a source for lists and tasks. Access is required to view and edit reminders.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/DamascenoRafael/reminders-menubar/master/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>mlItEoQkNMuqmwMD76ZCJfJX/l24/P8YjsuLXBBLEds=</string>
-	<key>SUEnableInstallerLauncherService</key>
-	<true/>
-	<key>SUEnableAutomaticChecks</key>
 	<true/>
 </dict>
 </plist>

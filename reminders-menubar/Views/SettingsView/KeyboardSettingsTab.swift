@@ -1,10 +1,6 @@
 import SwiftUI
-import KeyboardShortcuts
 
 struct KeyboardSettingsTab: View {
-    @ObservedObject var keyboardShortcutService = KeyboardShortcutService.shared
-    @ObservedObject var userPreferences = UserPreferences.shared
-
     private var dateShortcutExample: String {
         let exampleDate = Calendar.current.date(
             bySettingHour: 15,
@@ -15,63 +11,41 @@ struct KeyboardSettingsTab: View {
         return exampleDate
             .relativeDateDescription(withTime: true)
             .replacingOccurrences(of: ", ", with: " ")
-            .lowercased(with: rmbDateTimeFormattedLocale())
+            .lowercased(with: Locale.autoupdatingCurrent)
     }
 
     var body: some View {
         Form {
-            SettingsSection {
-                Toggle(
-                    rmbLocalized(.keyboardShortcutEnableOpenShortcutOption, arguments: AppConstants.appName),
-                    isOn: $keyboardShortcutService.isOpenRemindersMenuBarEnabled
-                )
-
-                HStack(spacing: 8) {
-                    KeyboardShortcuts.Recorder(for: .openRemindersMenuBar)
-
-                    Button(action: {
-                        KeyboardShortcutService.shared.reset(.openRemindersMenuBar)
-                    }) {
-                        Text(rmbLocalized(.keyboardShortcutRestoreDefaultButton))
-                    }
-                }
-                .disabled(!keyboardShortcutService.isOpenRemindersMenuBarEnabled)
-            }
-
-            SettingsDivider()
-
-            SettingsSection(rmbLocalized(.keyboardSmartTypingSettingsLabel)) {
-                Text(rmbLocalized(.keyboardSmartTypingNote))
+            SettingsSection("Smart input:") {
+                Text("Add reminder details using these patterns")
 
                 TypingShortcutRow(
                     shortcuts: [dateShortcutExample],
-                    description: rmbLocalized(.keyboardSmartTypingDateDescription),
+                    description: "Set a due date or time",
                     highlightColor: .rmbColor(.dateHighlight)
                 )
                 TypingShortcutRow(
                     shortcuts: ["@work", "/personal"],
-                    description: rmbLocalized(.keyboardSmartTypingListDescription)
+                    description: "Choose a reminder list by name"
                 )
                 TypingShortcutRow(
                     shortcuts: ["!", "!!", "!!!"],
-                    description: rmbLocalized(.keyboardSmartTypingPriorityDescription),
+                    description: "Set low, medium, or high priority",
                     highlightColor: .rmbColor(.priorityHighlight)
                 )
                 TypingShortcutRow(
                     shortcuts: ["!f"],
-                    description: rmbLocalized(.keyboardSmartTypingFlagDescription),
+                    description: "Flag the reminder",
                     highlightColor: .rmbColor(.flaggedHighlight)
                 )
-                if #available(macOS 26, *) {
-                    TypingShortcutRow(
-                        shortcuts: ["!u"],
-                        description: rmbLocalized(.keyboardSmartTypingUrgentDescription),
-                        highlightColor: .rmbColor(.urgentHighlight)
-                    )
-                }
+                TypingShortcutRow(
+                    shortcuts: ["!u"],
+                    description: "Mark the reminder as urgent",
+                    highlightColor: .rmbColor(.urgentHighlight)
+                )
                 TypingShortcutRow(
                     shortcuts: ["#tag"],
-                    description: rmbLocalized(.keyboardSmartTypingTagDescription),
+                    description: "Add a tag",
                     highlightColor: .rmbColor(.tagHighlight)
                 )
             }

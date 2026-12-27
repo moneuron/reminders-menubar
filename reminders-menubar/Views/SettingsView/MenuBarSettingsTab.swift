@@ -8,7 +8,7 @@ struct MenuBarSettingsTab: View {
             let isMenuBarCounterDisabled = userPreferences.menuBarCounterType == .disabled
             let isReminderPreviewDisabled = !userPreferences.menuBarReminderPreviewEnabled
 
-            SettingsSection(rmbLocalized(.menuBarIconSettingsLabel)) {
+            SettingsSection("Icon:") {
                 Picker(String(""), selection: $userPreferences.reminderMenuBarIcon) {
                     ForEach(RmbIcon.allCases, id: \.self) { icon in
                         HStack {
@@ -22,7 +22,7 @@ struct MenuBarSettingsTab: View {
                 .labelsHidden()
 
                 Toggle(
-                    rmbLocalized(.hideMenuBarIconWhenContentIsShownOption),
+                    "Hide icon when counter or preview is shown",
                     isOn: Binding(
                         get: {
                             userPreferences.hideMenuBarIconWhenContentIsShown
@@ -40,14 +40,14 @@ struct MenuBarSettingsTab: View {
 
             SettingsSection {
                 Toggle(
-                    rmbLocalized(.filterMenuBarContentByCalendarOption),
+                    "Filter counter and preview by selected lists",
                     isOn: $userPreferences.filterMenuBarContentByCalendar
                 )
             }
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.menuBarCounterSettingsLabel)) {
+            SettingsSection("Counter:") {
                 Picker(String(""), selection: $userPreferences.menuBarCounterType) {
                     ForEach(RmbMenuBarCounterType.allCases, id: \.self) { counterType in
                         Text(counterType.title).tag(counterType)
@@ -57,7 +57,7 @@ struct MenuBarSettingsTab: View {
                 .labelsHidden()
 
                 Toggle(
-                    rmbLocalized(.hideCounterWhenPreviewShownOption),
+                    "Hide counter when preview is shown",
                     isOn: $userPreferences.hideCounterWhenReminderPreviewIsShown
                 )
                 .disabled(isReminderPreviewDisabled)
@@ -65,14 +65,14 @@ struct MenuBarSettingsTab: View {
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.menuBarPreviewSettingsLabel)) {
+            SettingsSection("Preview:") {
                 Toggle(
-                    rmbLocalized(.menuBarPreviewEnableOption),
+                    "Show next upcoming reminder in menu bar",
                     isOn: $userPreferences.menuBarReminderPreviewEnabled
                 )
 
                 HStack {
-                    Text(rmbLocalized(.menuBarPreviewTimeAheadLabel))
+                    Text("Time ahead:")
 
                     Picker(String(""), selection: $userPreferences.menuBarReminderPreviewTimeAhead) {
                         ForEach(RmbMenuBarPreviewTimeAhead.allCases, id: \.self) { timeAhead in
@@ -85,12 +85,12 @@ struct MenuBarSettingsTab: View {
                 }
                 .padding(.leading, 20)
 
-                Text(rmbLocalized(.menuBarPreviewGracePeriodNote))
+                Text("Reminders are shown as \"Now\" for 5 minutes after becoming due")
                     .modifier(SettingsNoteStyle())
                     .padding(.leading, 20)
 
                 HStack {
-                    Text(rmbLocalized(.menuBarPreviewMaxLengthLabel))
+                    Text("Length:")
                     Slider(
                         value: Binding(
                             get: { Double(userPreferences.menuBarReminderPreviewMaxLength) },
@@ -112,7 +112,7 @@ struct MenuBarSettingsTab: View {
                 .padding(.bottom, 8)
 
                 Toggle(
-                    rmbLocalized(.menuBarPreviewShowTodayOption),
+                    "Include today's all-day reminders",
                     isOn: $userPreferences.menuBarReminderPreviewShowTodayReminders
                 )
                 .disabled(isReminderPreviewDisabled)

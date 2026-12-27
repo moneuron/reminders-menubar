@@ -5,53 +5,53 @@ struct ReminderSettingsTab: View {
 
     var body: some View {
         Form {
-            SettingsSection(rmbLocalized(.newReminderSettingsLabel)) {
+            SettingsSection("New reminder:") {
                 Toggle(
-                    rmbLocalized(.newReminderAutoSuggestTodayOption),
+                    "Auto suggest today as date",
                     isOn: $userPreferences.autoSuggestToday
                 )
 
                 Toggle(
-                    rmbLocalized(.newReminderClosePopoverOption),
+                    "Close window after creating a reminder",
                     isOn: $userPreferences.closePopoverAfterCreatingReminder
                 )
 
-                Text(rmbLocalized(.newReminderClosePopoverNote))
+                Text("Useful for quickly creating a reminder without further interaction. After saving, reopen the window to view, edit, or add reminders.")
                     .modifier(SettingsNoteStyle())
                     .padding(.leading, 20)
             }
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.reminderDisplaySettingsLabel)) {
+            SettingsSection("Reminder display:") {
                 Toggle(
-                    rmbLocalized(.showNotesInReminderItemOption),
+                    "Show notes below each reminder",
                     isOn: $userPreferences.showNotesInReminderItem
                 )
 
-                Text(rmbLocalized(.showNotesInReminderItemNote))
+                Text("Note previews are limited to two lines.")
                     .modifier(SettingsNoteStyle())
                     .padding(.leading, 20)
 
                 Toggle(
-                    rmbLocalized(.showExternalLinksInReminderItemOption),
+                    "Show external links below each reminder",
                     isOn: $userPreferences.showExternalLinksInReminderItem
                 )
 
-                Text(rmbLocalized(.showExternalLinksInReminderItemNote))
+                Text("Includes attached links, Mail links, and links found in titles or notes.")
                     .modifier(SettingsNoteStyle())
                     .padding(.leading, 20)
             }
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.completionSettingsLabel)) {
+            SettingsSection("Completion:") {
                 Toggle(
-                    rmbLocalized(.completionAnimationSettingsOption),
+                    "Show animation before completing reminders",
                     isOn: $userPreferences.completionAnimationEnabled
                 )
 
-                Text(rmbLocalized(.completionAnimationSettingsNote))
+                Text("When disabled, reminders are completed instantly without animation.")
                     .modifier(SettingsNoteStyle())
                     .padding(.leading, 20)
             }

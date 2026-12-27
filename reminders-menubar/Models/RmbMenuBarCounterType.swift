@@ -7,13 +7,13 @@ enum RmbMenuBarCounterType: String, Codable, CaseIterable {
     var title: String {
         switch self {
         case .due:
-            return rmbLocalized(.showMenuBarDueCountOption)
+            return "Show due count"
         case .today:
-            return rmbLocalized(.showMenuBarTodayCountOption)
+            return "Show today's count"
         case .allReminders:
-            return rmbLocalized(.showMenuBarAllRemindersCountOption)
+            return "Show all reminders count"
         case .disabled:
-            return rmbLocalized(.showMenuBarNoCountOption)
+            return "Don't show count"
         }
     }
 }

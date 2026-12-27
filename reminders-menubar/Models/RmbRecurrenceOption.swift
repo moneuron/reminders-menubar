@@ -51,9 +51,9 @@ enum RmbRecurrenceOption: Equatable {
     var title: String {
         switch self {
         case .none:
-            return rmbLocalized(.reminderRecurrenceNoneLabel)
+            return "None"
         case .custom:
-            return rmbLocalized(.reminderRecurrenceCustomLabel)
+            return "Custom"
         case .daily, .weekly, .monthly, .yearly:
             return ekRecurrenceRule?.title ?? ""
         }

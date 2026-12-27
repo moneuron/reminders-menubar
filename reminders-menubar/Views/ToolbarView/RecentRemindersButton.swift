@@ -12,7 +12,7 @@ struct RecentRemindersButton: View {
             }
         }
         .modifier(ToolbarButtonModifier(isActive: remindersData.showingRecentReminders))
-        .help(rmbLocalized(.recentRemindersButtonHelp))
+        .help("Show recently changed reminders")
     }
 }
 

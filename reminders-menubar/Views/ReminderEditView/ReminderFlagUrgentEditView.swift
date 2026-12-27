@@ -12,7 +12,7 @@ struct ReminderFlagUrgentEditView: View {
                 .frame(width: 20)
 
             toggleButton(
-                label: rmbLocalized(.editReminderFlaggedOption),
+                label: "Flag",
                 symbol: isFlagged ? .flagFill : .flag,
                 isActive: isFlagged,
                 activeColor: Color.rmbColor(.flaggedActive)
@@ -20,15 +20,13 @@ struct ReminderFlagUrgentEditView: View {
                 isFlagged.toggle()
             }
 
-            if #available(macOS 26, *) {
-                toggleButton(
-                    label: rmbLocalized(.editReminderUrgentOption),
-                    symbol: .alarm,
-                    isActive: isUrgent,
-                    activeColor: Color.rmbColor(.urgentActive)
-                ) {
-                    isUrgent.toggle()
-                }
+            toggleButton(
+                label: "Urgent",
+                symbol: .alarm,
+                isActive: isUrgent,
+                activeColor: Color.rmbColor(.urgentActive)
+            ) {
+                isUrgent.toggle()
             }
         }
     }

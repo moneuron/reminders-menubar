@@ -13,13 +13,13 @@ struct ReminderChangeDueDateOptionMenu: View {
         var title: String {
             switch self {
             case .today:
-                return rmbLocalized(.editReminderDueDateTodayOption)
+                return "Today"
             case .tomorrow:
-                return rmbLocalized(.editReminderDueDateTomorrowOption)
+                return "Tomorrow"
             case .thisWeekend:
-                return rmbLocalized(.editReminderDueDateThisWeekendOption)
+                return "This weekend"
             case .nextWeek:
-                return rmbLocalized(.editReminderDueDateNextWeekOption)
+                return "Next week"
             }
         }
 
@@ -89,12 +89,12 @@ struct ReminderChangeDueDateOptionMenu: View {
                     RemindersService.shared.save(reminder: reminder)
                 }
             )) {
-                Text(rmbLocalized(.editReminderDueDateNoneOption))
+                Text("None")
             }
         } label: {
             HStack {
                 Image(rmbSymbol: .calendar)
-                Text(rmbLocalized(.changeReminderDueDateMenuOption))
+                Text("Due date")
             }
         }
     }

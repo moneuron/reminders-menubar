@@ -68,7 +68,7 @@ extension Date {
     }
 
     private func dateDescription(withTime showTimeDescription: Bool, relativeFormatting: Bool) -> String {
-        let locale = rmbDateTimeFormattedLocale()
+        let locale = Locale.autoupdatingCurrent
         let dateFormatter = DateFormatter()
 
         dateFormatter.dateStyle = .medium

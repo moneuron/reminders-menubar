@@ -13,7 +13,7 @@ struct SearchRemindersContent: View {
             } else if let searchResults = remindersData.searchResults {
                 mainSearchContent(searchResults)
             } else {
-                ReminderLoadingView(message: rmbLocalized(.searchRemindersLoadingMessage))
+                ReminderLoadingView(message: "Searching…")
             }
         }
         .onChange(of: remindersData.searchResults) { _ in

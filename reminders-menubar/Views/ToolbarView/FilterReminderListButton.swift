@@ -16,7 +16,7 @@ struct FilterReminderListButton: View {
         }
         .modifier(ToolbarButtonModifier(isActive: panelController.isVisible))
         .background(PanelAnchorView(nsView: $anchorView))
-        .help(rmbLocalized(.remindersFilterSelectionHelp))
+        .help("Filter which reminders to show")
     }
 
     private func showFilterPanel() {

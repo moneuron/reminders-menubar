@@ -22,8 +22,7 @@ struct ReminderItemView: View {
 
     var body: some View {
         if reminderItem.reminder.calendar == nil {
-            // On macOS 12 the calendar may be nil during delete operation.
-            // Returning Empty to avoid issues since calendar is a force unwrap.
+            // Return Empty if calendar is nil during a delete operation.
             EmptyView()
         } else {
             // .id(dateInvalidation) forces subtree recreation to keep the item view up to date,
@@ -50,12 +49,7 @@ struct ReminderItemView: View {
                 }
 
                 if let dateDescription = reminderItem.reminder.relativeDateDescription {
-                    let isUrgent: Bool = {
-                        if #available(macOS 26, *) {
-                            return reminderItem.reminder.isUrgent
-                        }
-                        return false
-                    }()
+                    let isUrgent = reminderItem.reminder.isUrgent
 
                     HStack(alignment: .bottom) {
                         ReminderDateDescriptionView(
@@ -185,7 +179,7 @@ struct ReminderItemView: View {
         if showingCopiedToast {
             HStack(spacing: 4) {
                 Image(rmbSymbol: .checkmark)
-                Text(rmbLocalized(.copiedToastMessage))
+                Text("Copied")
             }
             .font(.footnote.weight(.semibold))
             .foregroundColor(.rmbColor(.successIndicator))

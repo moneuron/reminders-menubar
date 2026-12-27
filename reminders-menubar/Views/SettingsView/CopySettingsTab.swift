@@ -5,7 +5,7 @@ struct CopySettingsTab: View {
 
     var body: some View {
         Form {
-            SettingsSection(rmbLocalized(.copyPropertiesSettingsLabel)) {
+            SettingsSection("Properties:") {
                 VStack(spacing: 0) {
                     let visibleOptions = userPreferences.copyPropertyOptions.enumerated()
                     ForEach(Array(visibleOptions), id: \.element.id) { index, option in
@@ -32,16 +32,16 @@ struct CopySettingsTab: View {
                 .background(Color.secondary.opacity(0.08))
                 .cornerRadius(8)
 
-                Text(rmbLocalized(.copyPropertiesSettingsNote))
+                Text("Select and reorder the properties to include when copying a reminder")
                     .modifier(SettingsNoteStyle())
                     .padding(.bottom, 6)
 
-                Toggle(rmbLocalized(.copyIncludePropertyNamesOption), isOn: $userPreferences.copyIncludePropertyNames)
+                Toggle("Include property names", isOn: $userPreferences.copyIncludePropertyNames)
             }
 
             SettingsDivider()
 
-            SettingsSection(rmbLocalized(.copyPreviewSettingsLabel)) {
+            SettingsSection("Preview:") {
                 if hasEnabledOptions {
                     Text(previewText)
                         .font(.system(.body, design: .monospaced))
@@ -50,7 +50,7 @@ struct CopySettingsTab: View {
                         .background(Color.secondary.opacity(0.08))
                         .cornerRadius(8)
                 } else {
-                    Text(rmbLocalized(.copyNoPropertiesSelectedNote))
+                    Text("Select at least one property to enable copying")
                         .modifier(SettingsNoteStyle())
                 }
             }
@@ -94,11 +94,7 @@ private struct CopyPropertyRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(option.property.displayName)
-            .accessibilityValue(rmbLocalized(
-                option.isEnabled
-                    ? .copyPropertyEnabledAccessibilityValue
-                    : .copyPropertyDisabledAccessibilityValue
-            ))
+            .accessibilityValue(option.isEnabled ? "Enabled" : "Disabled")
 
             Text(option.property.displayName)
                 .foregroundColor(option.isEnabled ? .primary : .secondary)
@@ -116,7 +112,7 @@ private struct CopyPropertyRow: View {
                 .disabled(isFirst)
                 .opacity(isFirst ? 0.3 : 1)
                 .accessibilityLabel(
-                    rmbLocalized(.movePropertyUpAccessibilityLabel, arguments: option.property.displayName)
+                    "Move \(option.property.displayName) up"
                 )
 
                 Button(action: onMoveDown) {
@@ -129,7 +125,7 @@ private struct CopyPropertyRow: View {
                 .disabled(isLast)
                 .opacity(isLast ? 0.3 : 1)
                 .accessibilityLabel(
-                    rmbLocalized(.movePropertyDownAccessibilityLabel, arguments: option.property.displayName)
+                    "Move \(option.property.displayName) down"
                 )
             }
         }
