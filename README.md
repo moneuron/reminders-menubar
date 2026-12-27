@@ -1,93 +1,48 @@
-<div align="center">
-  <img
-    src="docs/images/reminders-icon.png"
-    alt="Reminders MenuBar"
-  >
-  <h1>
-    Reminders MenuBar
-  </h1>
-  <p>
-    Simple macOS menu bar app to view and interact with reminders.
-  </p>
-  <p>
-    <a href="#features">Features</a> •
-    <a href="#installation">Installation</a> •
-    <a href="#permission-request">Permission Request</a> •
-    <a href="#contributing">Contributing</a> •
-    <a href="#license">License</a>
-  </p>
-</div>
+# Reminders MenuBar
 
-<div align="center">
-  <img
-    max-width="400"
-    width="45%"
-    src="docs/images/reminder-menubar-light.png"
-    alt="Reminders MenuBar in light mode"
-  >
-  <img
-    max-width="400"
-    width="45%"
-    src="docs/images/reminder-menubar-dark.png"
-    alt="Reminders MenuBar in dark mode"
-  >
-</div>
+A minimal, English-only macOS 26+ menu bar app for Apple Reminders.
+
+This is a local redesigned fork of [Reminders MenuBar](https://github.com/DamascenoRafael/reminders-menubar) by **Rafael Damasceno**, licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## Features
 
-* All interactions through the macOS menu bar
-* Keep everything in sync with Apple Reminders
-* Create new reminders using natural language for due dates, lists, and tags
-* Mark as completed or edit due dates, priorities, recurrences, lists, tags, and more
-* View upcoming reminders with a configurable time interval
-* Search across all your reminders
-* Filter reminders through lists and tags
-* Customize the menu bar with icon, counter, or next upcoming reminder
-* Toggle the app with a global keyboard shortcut
+- **Unified add & search input** — one field to add new reminders or search existing ones (`Return` adds unless a match is selected; accent-, case-, and width-insensitive search across titles, notes, lists, tags, and links).
+- **Clear schedule grouping** — **Today** (including overdue reminders), **Upcoming** (every reminder dated after today), and **Anytime** (all undated reminders), plus optional **Group by list**.
+- **Minimal list styling** — list color appears only on each reminder's circle, with tooltip and VoiceOver labels; no dividers or empty groups.
+- **Inline editing & full reminder support** — view and edit details directly in place, including lists, due dates/times, priority, flag, urgent, tags, recurrence, subtasks, notes, external links, completion, copy, and delete.
+- **Single `...` menu** — multi-list and tag filters alongside view/app controls.
+- **Natural-language input** — parse dates/times, lists, priorities (`!`, `!!`, `!!!`), flag (`!f`), urgent (`!u`), and tags (`#tag`) while typing.
+- **Menu bar customization** — counter and upcoming reminder preview, plus a new minimal monochrome template logo while preserving all 13 existing saved icon choices.
+- **Launch at Login** — handled directly via `SMAppService.mainApp`.
+- **Zero external dependencies** — pure Swift 6 / SwiftPM build targeting macOS 26+.
 
-<div align="center">
-  <img
-    src="docs/images/reminders-menubar-demo.gif"
-    alt="Reminders MenuBar demo"
-  >
-</div>
+## What Was Removed
 
-## Installation
+Compared to upstream, this fork removes:
 
-*Reminders MenuBar requires macOS 26 or later.*
+- Support for macOS versions older than macOS 26 (`#available` fallbacks, legacy EventKit APIs, `AppCommands`).
+- Non-English localizations (`Localizable.xcstrings`, `InfoPlist.xcstrings`, localization helpers, language picker).
+- Sparkle / App Store update checking (`UpdateService`, `appcast.xml`, update UI/entitlements, unused network client entitlement).
+- Legacy login-item launcher target (`reminders-menubar-launcher/`, `SMLoginItemSetEnabled` migration).
+- `KeyboardShortcuts` dependency and global open shortcut.
+- Popover resizing (`MainPopoverSizing`, resize handle, custom cursor, size preference).
+- 12/24-hour time format and first-weekday overrides (follows macOS system settings instead).
+- Xcode project files, outdated docs/images, and upstream funding/lint configs.
 
-### Homebrew
+## Building & Testing
 
-Reminders MenuBar can be installed using [Homebrew](https://brew.sh).
+Requires macOS 26+ and Xcode Command Line Tools (`MacOSX26.5.sdk`). No Xcode app or developer account is needed.
 
-```bash
-brew install --cask reminders-menubar
+```sh
+./scripts/build-app.sh          # build and ad-hoc sign dist/Reminders MenuBar.app (release)
+./scripts/build-app.sh --debug  # debug build
+./scripts/test.sh               # run the Swift Testing suite
 ```
 
-### Direct Download
+See [docs/development.md](docs/development.md) for package structure, signing/entitlement details, and CLT build notes.
 
-Direct downloads are available on the [releases page](https://github.com/DamascenoRafael/reminders-menubar/releases):
+## Credits & License
 
-* Disk image (`.dmg`): double-click to open, then drag the app to *Applications*
-* Zip archive (`.zip`): extract and drag the app to *Applications*
+Originally created by **Rafael Damasceno** ([DamascenoRafael/reminders-menubar](https://github.com/DamascenoRafael/reminders-menubar)).
 
-## Permission Request
-
-Reminders MenuBar uses [EKEventStore](https://developer.apple.com/documentation/eventkit/ekeventstore) to access reminders on macOS (which are available in Apple Reminders and can be synced through iCloud). On first use, the app should request permission to access reminders as shown in the image below. Also, in *System Settings > Privacy & Security > Reminders* it is possible to manage this permission.
-
-<div>
-  <img
-    width="250"
-    src="docs/images/reminders-permission.png"
-    alt="macOS window asking permission for Reminders MenuBar to access reminders"
-  >
-</div>
-
-## Contributing
-
-Feel free to share, open issues and contribute to this project! :heart:
-
-## License
-
-This project is licensed under the terms of the GNU General Public License v3.0.  
-See [LICENSE](LICENSE) for details.
+This project is licensed under the terms of the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
