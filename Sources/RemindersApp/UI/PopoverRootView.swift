@@ -119,6 +119,11 @@ public struct PopoverRootView: View {
         .onChange(of: hoveredReminderId) { _, _ in notifyCopyContext() }
         .onChange(of: inputHasTextSelection) { _, _ in notifyCopyContext() }
         .onChange(of: isInlineEditorTextFocused) { _, _ in notifyCopyContext() }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("rmbDidCopyReminder"))) { notification in
+            if let reminderId = notification.object as? String {
+                showCopiedBadge(for: reminderId)
+            }
+        }
         .confirmationDialog(
             "Delete Reminder?",
             isPresented: Binding(
@@ -594,6 +599,10 @@ public struct PopoverRootView: View {
         guard let text = store.formattedCopyText(for: id), !text.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        showCopiedBadge(for: id)
+    }
+
+    private func showCopiedBadge(for id: String) {
         copiedReminderId = id
         copiedDismissTask?.cancel()
         copiedDismissTask = Task {

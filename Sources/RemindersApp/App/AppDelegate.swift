@@ -96,6 +96,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.statusBarController = statusBar
         statusBar.applyAppearance(colorScheme: preferences.rmbColorScheme)
+        statusBar.onPopoverDidClose = { [weak self] in
+            self?.copyShortcutMonitor.clearContext()
+        }
 
         store.onMenuBarPresentationChange = { [weak self] presentation in
             guard let self else { return }
@@ -103,10 +106,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self.statusBarController?.applyAppearance(colorScheme: self.preferences.rmbColorScheme)
         }
 
+        copyShortcutMonitor.isPopoverKeyWindow = { [weak self] in
+            self?.statusBarController?.isPopoverKeyWindow ?? false
+        }
         copyShortcutMonitor.onCopyReminderId = { [weak self] reminderId in
             guard let self, let text = self.store.formattedCopyText(for: reminderId) else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+            NotificationCenter.default.post(
+                name: Notification.Name("rmbDidCopyReminder"),
+                object: reminderId
+            )
         }
         copyShortcutMonitor.start()
 

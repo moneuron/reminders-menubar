@@ -14,6 +14,16 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
     private nonisolated(unsafe) var globalClickMonitor: Any?
     private nonisolated(unsafe) var localClickMonitor: Any?
 
+    public var onPopoverDidClose: (() -> Void)?
+
+    public var isPopoverKeyWindow: Bool {
+        guard popover.isShown,
+              let popoverWindow = popover.contentViewController?.view.window else {
+            return false
+        }
+        return NSApp.keyWindow === popoverWindow
+    }
+
     public init(
         store: RemindersStore,
         rightClickMenuHelper: RightClickMenuHelper,
@@ -139,6 +149,7 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
     public func popoverDidClose(_ notification: Notification) {
         didCloseDate = Date()
         stopOutsideClickMonitors()
+        onPopoverDidClose?()
     }
 
     // MARK: - Outside-Click Fallback Monitors
